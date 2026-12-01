@@ -189,9 +189,12 @@ function getSharedCapsule() {
     core.rotateZ(Math.PI / 2);
     const seamBelt = new THREE.TorusGeometry(0.425, 0.024, 16, 64);
     seamBelt.rotateY(Math.PI / 2);
-    const evoGeo = new THREE.CapsuleGeometry(0.55, 0.5, 14, 28);
-    const evoRingGeo = new THREE.TorusGeometry(0.85, 0.04, 10, 36);
-    sharedGeos.capsule = { body, core, seamBelt, evoGeo, evoRingGeo };
+    const evoGeo = new THREE.CapsuleGeometry(0.45, 0.58, 24, 48);
+    evoGeo.rotateZ(Math.PI / 2.8);
+    const evoCoreGeo = new THREE.CapsuleGeometry(0.25, 0.36, 16, 32);
+    evoCoreGeo.rotateZ(Math.PI / 2.8);
+    const evoRingGeo = new THREE.TorusGeometry(0.88, 0.036, 18, 64);
+    sharedGeos.capsule = { body, core, seamBelt, evoGeo, evoCoreGeo, evoRingGeo };
   }
   return sharedGeos.capsule;
 }
@@ -647,29 +650,41 @@ export class Tile3D {
     } else if (effShape === 'chrono_capsule') {
       const g = getSharedCapsule();
       if (this.shapeType === 'auto_evolution') {
-        // Restore classic upright Quantum Capsule + dual stabilizer rings for Evo 256 tier
-        const radius = size * 0.52;
-        const mat = textureManager.getSphereMaterial(this.value, this.isBomb);
-        this.innerMesh = new THREE.Mesh(g.evoGeo, mat.clone());
+        // Soft luminous crystal-capsule + glowing inner core + open silky dual halo rings
+        const radius = size * 0.51;
+        const shellMat = textureManager.getOctahedronMaterial(this.value, this.isBomb).clone();
+        if (textureManager.currentTheme !== 'gentle_light' && textureManager.currentTheme !== 'zen_clay') {
+          shellMat.opacity = 0.68;
+          shellMat.depthWrite = false;
+        } else {
+          shellMat.transparent = true;
+          shellMat.opacity = 0.80;
+        }
+        const coreMat = textureManager.getOctahedronCoreMaterial(this.value, this.isBomb);
+        const ringMat = textureManager.getOctahedronCoreMaterial(this.value, this.isBomb);
+
+        this.innerMesh = new THREE.Mesh(g.evoGeo, shellMat);
         this.innerMesh.scale.set(radius, radius, radius);
+        this.innerMesh.renderOrder = 2;
         this.group.add(this.innerMesh);
 
-        const torusMat = textureManager.getTorusMaterial(this.value, this.isBomb);
-        const ring1 = new THREE.Mesh(g.evoRingGeo, torusMat.clone());
+        const coreCapsule = new THREE.Mesh(g.evoCoreGeo, coreMat.clone());
+        coreCapsule.renderOrder = 1;
+        this.innerMesh.add(coreCapsule);
+
+        const ring1 = new THREE.Mesh(g.evoRingGeo, ringMat.clone());
         ring1.scale.set(radius, radius, radius);
-        ring1.rotation.x = Math.PI / 4;
-        ring1.rotation.y = Math.PI / 6;
+        ring1.rotation.set(Math.PI / 2.35, Math.PI / 7, 0);
         this.decorGroup.add(ring1);
         this.capsuleRing1 = ring1;
 
-        const ring2 = new THREE.Mesh(g.evoRingGeo, torusMat.clone());
-        ring2.scale.set(radius * 0.95, radius * 0.95, radius * 0.95);
-        ring2.rotation.x = -Math.PI / 4;
-        ring2.rotation.y = -Math.PI / 6;
+        const ring2 = new THREE.Mesh(g.evoRingGeo, ringMat.clone());
+        ring2.scale.set(radius * 0.94, radius * 0.94, radius * 0.94);
+        ring2.rotation.set(Math.PI / 2.35, -Math.PI / 7, 0);
         this.decorGroup.add(ring2);
         this.capsuleRing2 = ring2;
 
-        this.addBillboardLabel(size);
+        this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.62 });
       } else {
         const radius = size * 0.50;
         const shellMat = textureManager.getSculptedCrystalMaterial(this.value, this.isBomb, this.isWildcard, true);
