@@ -191,7 +191,9 @@ function getSharedCapsule() {
     core.rotateZ(Math.PI / 2);
     const seamBelt = new THREE.TorusGeometry(0.425, 0.024, 16, 64);
     seamBelt.rotateY(Math.PI / 2);
-    sharedGeos.capsule = { body, core, seamBelt };
+    const evoGeo = new THREE.CapsuleGeometry(0.55, 0.5, 14, 28);
+    const evoRingGeo = new THREE.TorusGeometry(0.85, 0.04, 10, 36);
+    sharedGeos.capsule = { body, core, seamBelt, evoGeo, evoRingGeo };
   }
   return sharedGeos.capsule;
 }
@@ -744,27 +746,53 @@ export class Tile3D {
 
       this.addBillboardLabel(size);
     } else if (effShape === 'chrono_capsule') {
-      const radius = size * 0.50;
       const g = getSharedCapsule();
-      const shellMat = textureManager.getSculptedCrystalMaterial(this.value, this.isBomb, this.isWildcard, true);
-      const coreMat = textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard);
-      const beltMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
+      if (this.shapeType === 'auto_evolution') {
+        // Restore classic upright Quantum Capsule + dual stabilizer rings for Evo 256 tier
+        const radius = size * 0.52;
+        const mat = textureManager.getSphereMaterial(this.value, this.isBomb);
+        this.innerMesh = new THREE.Mesh(g.evoGeo, mat.clone());
+        this.innerMesh.scale.set(radius, radius, radius);
+        this.group.add(this.innerMesh);
 
-      // Minimalist Horizontal Glass Ampoule Capsule + Glowing Core Pill + Single Waist Collar
-      this.innerMesh = new THREE.Mesh(g.body, shellMat.clone());
-      this.innerMesh.scale.set(radius, radius, radius);
-      this.innerMesh.rotation.y = Math.PI / 5;
-      this.innerMesh.renderOrder = 2;
-      this.group.add(this.innerMesh);
+        const torusMat = textureManager.getTorusMaterial(this.value, this.isBomb);
+        const ring1 = new THREE.Mesh(g.evoRingGeo, torusMat.clone());
+        ring1.scale.set(radius, radius, radius);
+        ring1.rotation.x = Math.PI / 4;
+        ring1.rotation.y = Math.PI / 6;
+        this.decorGroup.add(ring1);
+        this.capsuleRing1 = ring1;
 
-      const corePill = new THREE.Mesh(g.core, coreMat.clone());
-      corePill.renderOrder = 1;
-      this.innerMesh.add(corePill);
+        const ring2 = new THREE.Mesh(g.evoRingGeo, torusMat.clone());
+        ring2.scale.set(radius * 0.95, radius * 0.95, radius * 0.95);
+        ring2.rotation.x = -Math.PI / 4;
+        ring2.rotation.y = -Math.PI / 6;
+        this.decorGroup.add(ring2);
+        this.capsuleRing2 = ring2;
 
-      const seamBelt = new THREE.Mesh(g.seamBelt, beltMat.clone());
-      this.innerMesh.add(seamBelt);
+        this.addBillboardLabel(size);
+      } else {
+        const radius = size * 0.50;
+        const shellMat = textureManager.getSculptedCrystalMaterial(this.value, this.isBomb, this.isWildcard, true);
+        const coreMat = textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard);
+        const beltMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
 
-      this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.56 });
+        // Minimalist Horizontal Glass Ampoule Capsule + Glowing Core Pill + Single Waist Collar
+        this.innerMesh = new THREE.Mesh(g.body, shellMat.clone());
+        this.innerMesh.scale.set(radius, radius, radius);
+        this.innerMesh.rotation.y = Math.PI / 5;
+        this.innerMesh.renderOrder = 2;
+        this.group.add(this.innerMesh);
+
+        const corePill = new THREE.Mesh(g.core, coreMat.clone());
+        corePill.renderOrder = 1;
+        this.innerMesh.add(corePill);
+
+        const seamBelt = new THREE.Mesh(g.seamBelt, beltMat.clone());
+        this.innerMesh.add(seamBelt);
+
+        this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.56 });
+      }
     } else if (effShape === 'quantum_knot') {
       const radius = size * 0.48;
       const g = getSharedSculptedKnot();
@@ -1469,7 +1497,13 @@ export class Tile3D {
       this.decorGroup.rotation.y += delta * 0.7;
       this.decorGroup.rotation.x += delta * 0.4;
     } else if (effShape === 'chrono_capsule') {
-      if (this.innerMesh) this.innerMesh.rotation.y += delta * 0.65;
+      if (this.capsuleRing1 || this.capsuleRing2) {
+        if (this.innerMesh) this.innerMesh.rotation.y += delta * 0.5;
+        if (this.capsuleRing1) this.capsuleRing1.rotation.z += delta * 1.8;
+        if (this.capsuleRing2) this.capsuleRing2.rotation.z -= delta * 1.5;
+      } else if (this.innerMesh) {
+        this.innerMesh.rotation.y += delta * 0.65;
+      }
     } else if (effShape === 'quantum_knot') {
       if (this.innerMesh) {
         this.innerMesh.rotation.y += delta * 1.1;
