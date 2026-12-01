@@ -1000,10 +1000,10 @@ export class TextureManager {
     return mat;
   }
 
-  getSculptedCrystalCoreMaterial(value, isBomb = false, isWildcard = false) {
+  getSculptedCrystalCoreMaterial(value, isBomb = false, isWildcard = false, smooth = false) {
     const isWild = !!isWildcard || value === 0;
     const isLight = this.currentTheme === 'gentle_light' || this.currentTheme === 'zen_clay';
-    const key = `sculpt_crystal_core_${this.currentTheme}_${value}_${isBomb}_${isWild}_${this.isHyperNeon}`;
+    const key = `sculpt_crystal_core_${this.currentTheme}_${value}_${isBomb}_${isWild}_${this.isHyperNeon}_${smooth}`;
     if (this.materialCache.has(key)) return this.materialCache.get(key);
 
     const style = isWild
@@ -1012,19 +1012,21 @@ export class TextureManager {
     const coreColor = isBomb
       ? new THREE.Color(0xfef08a)
       : (isLight
-        ? new THREE.Color(this.adjustBrightness(style.bg, value <= 4 ? -22 : -14))
+        ? new THREE.Color(this.adjustBrightness(style.bg, value <= 4 ? -24 : -16))
         : new THREE.Color(style.emissive && style.emissive !== '#000000' ? style.emissive : style.bg));
     const emissiveColor = isBomb
       ? new THREE.Color(0xff3838)
       : (isLight ? coreColor : new THREE.Color(style.emissive && style.emissive !== '#000000' ? style.emissive : style.bg));
 
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = new THREE.MeshPhysicalMaterial({
       color: coreColor,
-      flatShading: true,
-      roughness: isLight ? 0.22 : 0.06,
-      metalness: isLight ? 0.12 : 0.45,
+      flatShading: !smooth,
+      roughness: isLight ? 0.18 : 0.05,
+      metalness: isLight ? 0.12 : 0.35,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
       emissive: emissiveColor,
-      emissiveIntensity: isBomb ? 1.25 : (isLight ? 0.18 : (this.isHyperNeon ? 1.65 : 1.25))
+      emissiveIntensity: isBomb ? 1.25 : (isLight ? 0.16 : (this.isHyperNeon ? 1.55 : 1.15))
     });
     this.materialCache.set(key, mat);
     return mat;

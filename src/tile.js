@@ -243,42 +243,81 @@ function getSharedSculptedSphere() {
   return sharedGeos.sculptSphere;
 }
 
-function createGemCutLathe(sides, outerR, bevelR, halfH, bevelH) {
-  const profile = [
-    new THREE.Vector2(0, -halfH),
-    new THREE.Vector2(bevelR, -halfH),
-    new THREE.Vector2(outerR, -halfH + bevelH),
-    new THREE.Vector2(outerR, halfH - bevelH),
-    new THREE.Vector2(bevelR, halfH),
-    new THREE.Vector2(0, halfH)
-  ];
-  const geo = new THREE.LatheGeometry(profile, sides).toNonIndexed();
+function buildRoundedPolygonShape(sides, radius, cornerFrac) {
+  const pts = [];
+  for (let i = 0; i < sides; i++) {
+    const a = (i / sides) * Math.PI * 2;
+    pts.push(new THREE.Vector2(Math.sin(a) * radius, Math.cos(a) * radius));
+  }
+  const shape = new THREE.Shape();
+  for (let i = 0; i < sides; i++) {
+    const prev = pts[(i - 1 + sides) % sides];
+    const curr = pts[i];
+    const next = pts[(i + 1) % sides];
+    const toPrev = prev.clone().sub(curr);
+    const toNext = next.clone().sub(curr);
+    const edgeLen = toPrev.length();
+    const d = edgeLen * cornerFrac;
+    const pIn = curr.clone().add(toPrev.normalize().multiplyScalar(d));
+    const pOut = curr.clone().add(toNext.normalize().multiplyScalar(d));
+    if (i === 0) shape.moveTo(pIn.x, pIn.y);
+    else shape.lineTo(pIn.x, pIn.y);
+    shape.quadraticCurveTo(curr.x, curr.y, pOut.x, pOut.y);
+  }
+  shape.closePath();
+  return shape;
+}
+
+function createSmoothPolygonCrystal(sides, radius, cornerFrac, depth, bevelSize, bevelThickness, bevelSegments = 3, curveSegments = 6) {
+  const shape = buildRoundedPolygonShape(sides, radius, cornerFrac);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelSegments,
+    steps: 1,
+    bevelSize,
+    bevelThickness,
+    curveSegments
+  });
+  geo.center();
+  geo.rotateX(Math.PI / 2);
   geo.computeVertexNormals();
   return geo;
 }
 
-function createBipyramidLathe(sides, radius, halfH) {
-  const profile = [
-    new THREE.Vector2(0, -halfH),
-    new THREE.Vector2(radius, 0),
-    new THREE.Vector2(0, halfH)
-  ];
-  const geo = new THREE.LatheGeometry(profile, sides).toNonIndexed();
-  geo.computeVertexNormals();
-  return geo;
+function createPolygonWaistTube(sides, baseRadius, cornerFrac, bevelOffset, tubeRadius = 0.022) {
+  const shape = buildRoundedPolygonShape(sides, baseRadius, cornerFrac);
+  const pts2d = shape.getSpacedPoints(48).slice(0, -1);
+  const n = pts2d.length;
+  const pts3d = [];
+  for (let i = 0; i < n; i++) {
+    const prev = pts2d[(i - 1 + n) % n];
+    const curr = pts2d[i];
+    const next = pts2d[(i + 1) % n];
+    const tx = next.x - prev.x;
+    const ty = next.y - prev.y;
+    let nx = ty;
+    let ny = -tx;
+    const nLen = Math.hypot(nx, ny) || 1;
+    nx /= nLen;
+    ny /= nLen;
+    // Ensure outward normal points away from center (0,0)
+    if (nx * curr.x + ny * curr.y < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    pts3d.push(new THREE.Vector3(curr.x + nx * bevelOffset, 0, curr.y + ny * bevelOffset));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts3d, true);
+  return new THREE.TubeGeometry(curve, 48, tubeRadius, 8, true);
 }
 
 function getSharedSculptedPrism() {
   if (!sharedGeos.sculptPrism) {
-    const body = createGemCutLathe(3, 1.0, 0.86, 0.50, 0.14);
-    const innerCore = createBipyramidLathe(3, 0.47, 0.44);
-    const midFrame = createGemCutLathe(3, 0.70, 0.58, 0.34, 0.09);
     sharedGeos.sculptPrism = {
-      body,
-      bodyEdges: new THREE.EdgesGeometry(body, 14),
-      innerCore,
-      innerCoreEdges: new THREE.EdgesGeometry(innerCore, 14),
-      innerFrameEdges: new THREE.EdgesGeometry(midFrame, 14)
+      body: createSmoothPolygonCrystal(3, 0.86, 0.22, 0.44, 0.14, 0.16, 3, 6),
+      innerCore: createSmoothPolygonCrystal(3, 0.38, 0.24, 0.28, 0.08, 0.10, 2, 4),
+      rimBelt: createPolygonWaistTube(3, 0.86, 0.22, 0.145, 0.022)
     };
   }
   return sharedGeos.sculptPrism;
@@ -286,15 +325,10 @@ function getSharedSculptedPrism() {
 
 function getSharedSculptedHex() {
   if (!sharedGeos.sculptHex) {
-    const body = createGemCutLathe(6, 1.0, 0.78, 0.50, 0.18);
-    const innerCore = createBipyramidLathe(6, 0.56, 0.44);
-    const midFrame = createGemCutLathe(6, 0.74, 0.58, 0.36, 0.12);
     sharedGeos.sculptHex = {
-      body,
-      bodyEdges: new THREE.EdgesGeometry(body, 14),
-      innerCore,
-      innerCoreEdges: new THREE.EdgesGeometry(innerCore, 14),
-      innerFrameEdges: new THREE.EdgesGeometry(midFrame, 14)
+      body: createSmoothPolygonCrystal(6, 0.86, 0.20, 0.42, 0.13, 0.15, 3, 5),
+      innerCore: createSmoothPolygonCrystal(6, 0.46, 0.22, 0.28, 0.08, 0.10, 2, 4),
+      rimBelt: createPolygonWaistTube(6, 0.86, 0.20, 0.135, 0.022)
     };
   }
   return sharedGeos.sculptHex;
@@ -578,39 +612,26 @@ export class Tile3D {
       const radius = size * 0.47;
       const h = height * 0.90;
       const g = getSharedSculptedHex();
-      const crystalMat = textureManager.getSculptedCrystalMaterial(this.value, this.isBomb, this.isWildcard);
-      const coreMat = textureManager.getSculptedCrystalCoreMaterial(this.value, this.isBomb, this.isWildcard);
-      const lineMat = textureManager.getSculptedCrystalLineMaterial(this.value, this.isBomb, this.isWildcard);
-      const innerLineMat = textureManager.getSculptedCrystalLineMaterial(this.value, this.isBomb, this.isWildcard, 0.55);
+      const crystalMat = textureManager.getSculptedCrystalMaterial(this.value, this.isBomb, this.isWildcard, true);
+      const coreMat = textureManager.getSculptedCrystalCoreMaterial(this.value, this.isBomb, this.isWildcard, true);
+      const beltMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
 
-      // Pure Seamless Emerald-Cut Hexagonal Solitaire Crystal (zero rivets/belts/stray outer rings)
+      // Softly Beveled Translucent Hexagonal Crystal + Slim Contour Waist Collar (Zero Wireframe Clutter)
       this.innerMesh = new THREE.Mesh(g.body, crystalMat.clone());
       this.innerMesh.scale.set(radius, h, radius);
-      this.innerMesh.renderOrder = 3;
+      this.innerMesh.renderOrder = 2;
       this.group.add(this.innerMesh);
 
-      const bodyLines = new THREE.LineSegments(g.bodyEdges, lineMat.clone());
-      bodyLines.scale.setScalar(1.003);
-      this.innerMesh.add(bodyLines);
+      const rimBelt = new THREE.Mesh(g.rimBelt, beltMat.clone());
+      this.innerMesh.add(rimBelt);
 
-      // Luminous Faceted Bipyramid Diamond Core Suspended Inside the Crystal
+      // Smooth Counter-Rotating Luminous Hex Crystal Heart Inside
       const hexCore = new THREE.Mesh(g.innerCore, coreMat.clone());
       hexCore.scale.set(radius, h, radius);
       hexCore.rotation.y = Math.PI / 6;
       hexCore.renderOrder = 1;
-      const coreLines = new THREE.LineSegments(g.innerCoreEdges, lineMat.clone());
-      coreLines.scale.setScalar(1.015);
-      hexCore.add(coreLines);
       this.decorGroup.add(hexCore);
       this.hexCore = hexCore;
-
-      // Internal Nested Spectral Hex Refraction Cage Inside the Outer Glass
-      const hexInnerFrame = new THREE.LineSegments(g.innerFrameEdges, innerLineMat.clone());
-      hexInnerFrame.scale.set(radius, h, radius);
-      hexInnerFrame.rotation.y = Math.PI / 6;
-      hexInnerFrame.renderOrder = 2;
-      this.decorGroup.add(hexInnerFrame);
-      this.hexHalo = hexInnerFrame;
 
       this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.62 });
     } else if (effShape === 'cyber_pyramid') {
@@ -679,37 +700,26 @@ export class Tile3D {
       const radius = size * 0.47;
       const h = height * 0.90;
       const g = getSharedSculptedPrism();
-      const crystalMat = textureManager.getSculptedCrystalMaterial(this.value, this.isBomb, this.isWildcard);
-      const coreMat = textureManager.getSculptedCrystalCoreMaterial(this.value, this.isBomb, this.isWildcard);
-      const lineMat = textureManager.getSculptedCrystalLineMaterial(this.value, this.isBomb, this.isWildcard);
-      const innerLineMat = textureManager.getSculptedCrystalLineMaterial(this.value, this.isBomb, this.isWildcard, 0.60);
+      const crystalMat = textureManager.getSculptedCrystalMaterial(this.value, this.isBomb, this.isWildcard, true);
+      const coreMat = textureManager.getSculptedCrystalCoreMaterial(this.value, this.isBomb, this.isWildcard, true);
+      const beltMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
 
-      // Pure Swarovski Optical Triangular Crystal Prism (zero corner pipes or stray hairlines)
+      // Softly Beveled Translucent Triangular Crystal + Slim Contour Waist Collar (Zero Wireframe Clutter)
       this.innerMesh = new THREE.Mesh(g.body, crystalMat.clone());
       this.innerMesh.scale.set(radius, h, radius);
-      this.innerMesh.renderOrder = 3;
+      this.innerMesh.renderOrder = 2;
       this.group.add(this.innerMesh);
 
-      const bodyLines = new THREE.LineSegments(g.bodyEdges, lineMat.clone());
-      bodyLines.scale.setScalar(1.003);
-      this.innerMesh.add(bodyLines);
+      const rimBelt = new THREE.Mesh(g.rimBelt, beltMat.clone());
+      this.innerMesh.add(rimBelt);
 
-      // Inverted Glowing Inner Optical Bipyramid Core (6-Point Star Refraction)
+      // Smooth Counter-Rotating Inverted Luminous Triangle Gem Heart Inside
       const prismCore = new THREE.Mesh(g.innerCore, coreMat.clone());
       prismCore.scale.set(radius, h, radius);
       prismCore.rotation.y = Math.PI / 3;
       prismCore.renderOrder = 1;
-      const coreLines = new THREE.LineSegments(g.innerCoreEdges, lineMat.clone());
-      coreLines.scale.setScalar(1.015);
-      prismCore.add(coreLines);
       this.decorGroup.add(prismCore);
       this.prismCore = prismCore;
-
-      // Concentric Inner Optical Crystal Refraction Cage (Parallel to Outer Glass, Zero Wall Piercing)
-      const prismInnerFrame = new THREE.LineSegments(g.innerFrameEdges, innerLineMat.clone());
-      prismInnerFrame.renderOrder = 2;
-      this.innerMesh.add(prismInnerFrame);
-      this.prismHalo = prismInnerFrame;
 
       this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.60 });
     } else if (effShape === 'stellar_icosahedron') {
