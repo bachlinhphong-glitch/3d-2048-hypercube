@@ -341,7 +341,7 @@ export class QuestManager {
     if (fill) fill.style.width = `${pct}%`;
     if (text) text.textContent = `${discovered} / ${total} (${pct}%)`;
 
-    grid.innerHTML = '';
+    grid.replaceChildren();
     TILEPEDIA_CATALOG.forEach(entry => {
       const count = this.tilepedia.counts[entry.key] || 0;
       const unlocked = count > 0;
@@ -731,7 +731,7 @@ export class QuestManager {
     const listContainer = document.getElementById('trophy-quests-list');
     if (!listContainer) return;
 
-    listContainer.innerHTML = '';
+    listContainer.replaceChildren();
 
     const completedCount = this.getCompletedCount();
     const totalCount = QUEST_DEFS.length;

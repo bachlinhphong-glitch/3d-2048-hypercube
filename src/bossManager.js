@@ -86,7 +86,7 @@ export class BossManager {
     this._countUpRafs.forEach((id) => cancelAnimationFrame(id));
     this._countUpRafs.clear();
     if (this.damageContainer) {
-      this.damageContainer.innerHTML = '';
+      this.damageContainer.replaceChildren();
     }
   }
 
@@ -691,43 +691,33 @@ export class BossManager {
   }
 
   enterEndlessMode() {
-    this.stopRaid();
     if (this.gameApp) {
-      this.gameApp.isBossRaid = false;
-      const bossBtn = document.getElementById('btn-toggle-boss');
-      if (bossBtn) {
-        bossBtn.classList.remove('active');
-        const textEl = bossBtn.querySelector('.btn-text');
-        if (textEl) textEl.textContent = t('btn_boss') || 'BOSS';
-      }
+      this.gameApp.toggleBossRaid(false);
       if (this.gameApp.gameLogic) {
         this.gameApp.gameLogic.keepPlaying = true;
         this.gameApp.gameLogic.scoreMultiplier = 1.0;
       }
       this.gameApp.saveGameState();
       this.gameApp.showSpellToast(t('boss_endless_toast') || '🏆 CHẾ ĐỘ VÔ HẠN: Bàn cờ được bảo toàn — Tự do chinh phục mốc 4096+!', true);
+    } else {
+      this.stopRaid();
     }
   }
 
   restartFreshGame() {
     this.loop = 1;
-    this.stopRaid();
     if (this.gameApp) {
-      this.gameApp.isBossRaid = false;
-      const bossBtn = document.getElementById('btn-toggle-boss');
-      if (bossBtn) {
-        bossBtn.classList.remove('active');
-        const textEl = bossBtn.querySelector('.btn-text');
-        if (textEl) textEl.textContent = t('btn_boss') || 'BOSS';
-      }
+      this.gameApp.toggleBossRaid(false);
       this.gameApp.clearSavedGameState();
       this.gameApp.startNewGame(false);
+    } else {
+      this.stopRaid();
     }
   }
 
   spawnBossEmbers() {
     if (!this.victoryConfettiContainer) return;
-    this.victoryConfettiContainer.innerHTML = '';
+    this.victoryConfettiContainer.replaceChildren();
     const colors = ['#ff3b30', '#ef4444', '#dc2626', '#f97316', '#b91c1c', '#27272a'];
     for (let i = 0; i < 64; i++) {
       const ember = document.createElement('div');
@@ -754,8 +744,6 @@ export class BossManager {
       secondaryText: t('modal_btn_share') || 'Khoe Điểm',
       forceTitle: true,
       onPrimary: () => {
-        this.gameApp.hideModal();
-        this.gameApp.isAnimating = false;
         this.gameApp.startNewGame(false);
       },
       onSecondary: () => {
@@ -778,16 +766,10 @@ export class BossManager {
       secondaryText: t('modal_btn_new_game') || 'Ván Mới',
       forceTitle: true,
       onPrimary: () => {
-        this.gameApp.hideModal();
-        this.gameApp.isAnimating = false;
         this.gameApp.startNewGame(false);
       },
       onSecondary: () => {
-        this.gameApp.hideModal();
-        this.gameApp.isAnimating = false;
-        if (this.gameApp.isBossRaid) {
-          this.gameApp.toggleBossRaid();
-        }
+        if (this.gameApp.isBossRaid) this.gameApp.toggleBossRaid(false);
         this.gameApp.startNewGame(false);
       }
     });

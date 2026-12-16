@@ -971,8 +971,11 @@ class GameApp {
     this.aiBot?.stop?.();
     this.inputManager?.dispose?.();
     this.bossManager?.dispose?.();
+    this.boss3D?.dispose?.();
+    this.ghostPreview?.dispose?.();
     this.cleanAllSceneTiles();
-    this.particleSystem?.clear?.();
+    this.board?._clearBoardChildren?.();
+    this.particleSystem?.dispose?.();
     this.sceneManager?.dispose?.();
     textureManager.disposeAll();
   }

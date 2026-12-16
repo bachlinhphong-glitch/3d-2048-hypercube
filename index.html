@@ -13,6 +13,14 @@
     }
   }
   </script>
+  <!-- Preload critical ES module graph in parallel over HTTP/2 for faster 4G cold start -->
+  <link rel="modulepreload" href="./libs/three.module.js">
+  <link rel="modulepreload" href="./libs/gsap.module.js">
+  <link rel="modulepreload" href="./src/main.js?v=8.0.2">
+  <link rel="modulepreload" href="./src/sceneManager.js">
+  <link rel="modulepreload" href="./src/textureManager.js">
+  <link rel="modulepreload" href="./src/tile.js">
+  <link rel="modulepreload" href="./src/gameLogic.js">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0d1117">
   <meta name="color-scheme" content="dark">
@@ -49,10 +57,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./src/styles/base.css?v=8.0.1">
-  <link rel="stylesheet" href="./src/styles/hud.css?v=8.0.1">
-  <link rel="stylesheet" href="./src/styles/modals.css?v=8.0.1">
-  <link rel="stylesheet" href="./src/styles/themes.css?v=8.0.1">
+  <link rel="stylesheet" href="./src/styles/base.css?v=8.0.2">
+  <link rel="stylesheet" href="./src/styles/hud.css?v=8.0.2">
+  <link rel="stylesheet" href="./src/styles/modals.css?v=8.0.2">
+  <link rel="stylesheet" href="./src/styles/themes.css?v=8.0.2">
   <script>
     if ('serviceWorker' in navigator) {
       const hadController = Boolean(navigator.serviceWorker.controller);
@@ -64,8 +72,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController) return;
         try {
-          if (!sessionStorage.getItem('sw_reloaded_801')) {
-            sessionStorage.setItem('sw_reloaded_801', '1');
+          if (!sessionStorage.getItem('sw_reloaded_802')) {
+            sessionStorage.setItem('sw_reloaded_802', '1');
             window.location.reload();
           }
         } catch {}
@@ -1293,6 +1301,6 @@
   </div>
 
   <!-- Main Game Script -->
-  <script type="module" src="./src/main.js?v=8.0.1"></script>
+  <script type="module" src="./src/main.js?v=8.0.2"></script>
 </body>
 </html>

@@ -195,7 +195,7 @@ export class DailyStreakManager {
     if (weekGrid) {
       const lang = getCurrentLanguage() || 'vi';
       const locale = { vi: 'vi-VN', en: 'en-US', ja: 'ja-JP', ko: 'ko-KR' }[lang] || 'vi-VN';
-      weekGrid.innerHTML = '';
+      weekGrid.replaceChildren();
       for (let offset = -6; offset <= 0; offset++) {
         const dt = new Date();
         dt.setDate(dt.getDate() + offset);

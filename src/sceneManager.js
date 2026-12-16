@@ -905,6 +905,20 @@ export class SceneManager {
       if (this._onContextLost) this.renderer.domElement.removeEventListener('webglcontextlost', this._onContextLost);
       if (this._onContextRestored) this.renderer.domElement.removeEventListener('webglcontextrestored', this._onContextRestored);
     }
+    if (this.starfield) {
+      this.scene.remove(this.starfield);
+      this.starfield.geometry?.dispose?.();
+      this.starfield.material?.dispose?.();
+      this.starfield = null;
+    }
+    if (this.neonGrid) {
+      this.scene.remove(this.neonGrid);
+      this.neonGrid.geometry?.dispose?.();
+      this.neonGrid.material?.dispose?.();
+      this.neonGrid = null;
+    }
+    this._lights?.forEach((l) => { this.scene.remove(l); l.dispose?.(); });
+    this._lights = [];
     this.backgroundCache.forEach(tex => tex?.dispose?.());
     this.backgroundCache.clear();
     if (this._envMapTarget) {
