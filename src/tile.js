@@ -1,295 +1,40 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import gsap from 'gsap';
 import { getGridPosition, getTileDimensions, getBoardMode } from './board.js';
 import { textureManager } from './textureManager.js';
 import { soundManager } from './sound.js';
+import {
+  tileGraphicsQuality,
+  setTileGraphicsQuality,
+  getSharedUnitBoxEdges,
+  getSharedContactShadowPlane,
+  getSharedPrestigeRing1024,
+  getSharedPrestigeRing2048_1,
+  getSharedPrestigeRing2048_2,
+  getSharedPrestigeDiamondBead,
+  getSharedPrestigeRubyBead,
+  getSharedRoundedBox,
+  getSharedOctahedron,
+  getSharedBombRing,
+  getSharedHexCylinder,
+  getSharedCone,
+  getSharedDodecahedron,
+  getSharedTrianglePrism,
+  getSharedIcosahedron,
+  getSharedCapsule,
+  getSharedSculptedRing,
+  getSharedSculptedKnot,
+  getSharedSculptedSphere,
+  getSharedPortalNexus,
+  getSharedAsteroid,
+  getSharedSaturnRing,
+  getSharedPulsarRing,
+  getSharedBlackHoleDisk,
+} from './tileGeometries.js';
+import { buildPrestige1024Aura, buildPrestige2048Aura } from './tilePrestige.js';
+export { setTileGraphicsQuality };
 
 let nextTileId = 1;
-
-// ================= ZERO-ALLOCATION SHARED GEOMETRY POOL =================
-const sharedGeos = {
-  roundedBox: new Map(),
-  octahedron: null,
-  octahedronEdges: null,
-  sphere: null,
-  torus: null,
-  bombRing: null,
-  hexCylinder: null,
-  hexEdges: null,
-  cone: null,
-  coneEdges: null,
-  dodecahedron: null,
-  dodecahedronEdges: null,
-  plasmaTorus: null,
-  plasmaOuterRing: null,
-  // 5 New Majestic Shapes
-  trianglePrism: null,
-  triangleEdges: null,
-  icosahedron: null,
-  icosahedronEdges: null,
-  capsule: null,
-  capsuleRing: null,
-  torusKnot: null,
-  knotHalo: null,
-  sculptRing: null,
-  sculptKnot: null,
-  sculptSphere: null,
-  portalRingOuter: null,
-  portalRingInner: null,
-  portalBead: null,
-  // Celestial Planetary Geometries
-  asteroid: null,
-  saturnRing: null,
-  pulsarRing: null,
-  blackHoleDisk: null,
-  einsteinRing: null,
-  // Prestige Masterpiece Geometries (1024 Platinum & 2048 Imperial Gold)
-  prestigeRing1024: null,
-  prestigeRing2048_1: null,
-  prestigeRing2048_2: null,
-  prestigeBeadDiamond: null,
-  prestigeBeadRuby: null,
-  contactShadowPlane: null
-};
-
-function getSharedContactShadowPlane(size) {
-  if (!sharedGeos.contactShadowPlane) {
-    sharedGeos.contactShadowPlane = new THREE.PlaneGeometry(size * 1.08, size * 1.08);
-  }
-  return sharedGeos.contactShadowPlane;
-}
-
-function getSharedPrestigeRing1024(size) {
-  if (!sharedGeos.prestigeRing1024) {
-    sharedGeos.prestigeRing1024 = new THREE.TorusGeometry(size * 0.58, size * 0.024, 12, 36);
-  }
-  return sharedGeos.prestigeRing1024;
-}
-
-function getSharedPrestigeRing2048_1(size) {
-  if (!sharedGeos.prestigeRing2048_1) {
-    sharedGeos.prestigeRing2048_1 = new THREE.TorusGeometry(size * 0.59, size * 0.026, 12, 40);
-  }
-  return sharedGeos.prestigeRing2048_1;
-}
-
-function getSharedPrestigeRing2048_2(size) {
-  if (!sharedGeos.prestigeRing2048_2) {
-    sharedGeos.prestigeRing2048_2 = new THREE.TorusGeometry(size * 0.63, size * 0.020, 12, 40);
-  }
-  return sharedGeos.prestigeRing2048_2;
-}
-
-function getSharedPrestigeDiamondBead(size) {
-  if (!sharedGeos.prestigeBeadDiamond) {
-    sharedGeos.prestigeBeadDiamond = new THREE.OctahedronGeometry(size * 0.044, 0);
-  }
-  return sharedGeos.prestigeBeadDiamond;
-}
-
-function getSharedPrestigeRubyBead(size) {
-  if (!sharedGeos.prestigeBeadRuby) {
-    sharedGeos.prestigeBeadRuby = new THREE.SphereGeometry(size * 0.040, 12, 12);
-  }
-  return sharedGeos.prestigeBeadRuby;
-}
-
-function getSharedRoundedBox(size, height) {
-  const radius = Math.min(size, height) * 0.18;
-  const key = `${size.toFixed(2)}_${height.toFixed(2)}_${radius.toFixed(2)}`;
-  if (!sharedGeos.roundedBox.has(key)) {
-    sharedGeos.roundedBox.set(key, new RoundedBoxGeometry(size, height, size, 1, radius));
-  }
-  return sharedGeos.roundedBox.get(key);
-}
-
-function getSharedOctahedron() {
-  if (!sharedGeos.octahedron) {
-    sharedGeos.octahedron = new THREE.OctahedronGeometry(1.0, 0);
-    sharedGeos.octahedronEdges = new THREE.EdgesGeometry(sharedGeos.octahedron);
-  }
-  return { geo: sharedGeos.octahedron, edges: sharedGeos.octahedronEdges };
-}
-
-function getSharedSphere() {
-  if (!sharedGeos.sphere) {
-    sharedGeos.sphere = new THREE.SphereGeometry(1.0, 16, 16);
-  }
-  return sharedGeos.sphere;
-}
-
-function getSharedTorus() {
-  if (!sharedGeos.torus) {
-    sharedGeos.torus = new THREE.TorusGeometry(1.32, 0.05, 8, 20);
-  }
-  return sharedGeos.torus;
-}
-
-function getSharedBombRing() {
-  if (!sharedGeos.bombRing) {
-    sharedGeos.bombRing = new THREE.TorusGeometry(1.0, 0.055, 14, 64);
-  }
-  return sharedGeos.bombRing;
-}
-
-function getSharedHexCylinder() {
-  if (!sharedGeos.hexCylinder) {
-    sharedGeos.hexCylinder = new THREE.CylinderGeometry(1.0, 1.0, 1.0, 6);
-    sharedGeos.hexEdges = new THREE.EdgesGeometry(sharedGeos.hexCylinder);
-  }
-  return { geo: sharedGeos.hexCylinder, edges: sharedGeos.hexEdges };
-}
-
-function getSharedCone() {
-  if (!sharedGeos.cone) {
-    sharedGeos.cone = new THREE.ConeGeometry(1.0, 1.3, 4);
-    sharedGeos.coneEdges = new THREE.EdgesGeometry(sharedGeos.cone);
-  }
-  return { geo: sharedGeos.cone, edges: sharedGeos.coneEdges };
-}
-
-function getSharedDodecahedron() {
-  if (!sharedGeos.dodecahedron) {
-    sharedGeos.dodecahedron = new THREE.DodecahedronGeometry(1.0, 0);
-    sharedGeos.dodecahedronEdges = new THREE.EdgesGeometry(sharedGeos.dodecahedron);
-  }
-  return { geo: sharedGeos.dodecahedron, edges: sharedGeos.dodecahedronEdges };
-}
-
-function getSharedPlasmaTorus() {
-  if (!sharedGeos.plasmaTorus) {
-    sharedGeos.plasmaTorus = new THREE.TorusGeometry(1.0, 0.32, 12, 32);
-    sharedGeos.plasmaOuterRing = new THREE.TorusGeometry(1.28, 0.045, 8, 24);
-  }
-  return { geo: sharedGeos.plasmaTorus, outerGeo: sharedGeos.plasmaOuterRing };
-}
-
-function getSharedTrianglePrism() {
-  if (!sharedGeos.trianglePrism) {
-    sharedGeos.trianglePrism = new THREE.CylinderGeometry(1.0, 1.0, 1.0, 3);
-    sharedGeos.triangleEdges = new THREE.EdgesGeometry(sharedGeos.trianglePrism);
-  }
-  return { geo: sharedGeos.trianglePrism, edges: sharedGeos.triangleEdges };
-}
-
-function getSharedIcosahedron() {
-  if (!sharedGeos.icosahedron) {
-    sharedGeos.icosahedron = new THREE.IcosahedronGeometry(1.0, 0);
-    sharedGeos.icosahedronEdges = new THREE.EdgesGeometry(sharedGeos.icosahedron);
-  }
-  return { geo: sharedGeos.icosahedron, edges: sharedGeos.icosahedronEdges };
-}
-
-function getSharedCapsule() {
-  if (!sharedGeos.capsule) {
-    const body = new THREE.CapsuleGeometry(0.41, 0.60, 24, 56);
-    body.rotateZ(Math.PI / 2);
-    const core = new THREE.CapsuleGeometry(0.22, 0.42, 16, 40);
-    core.rotateZ(Math.PI / 2);
-    const seamBelt = new THREE.TorusGeometry(0.425, 0.024, 16, 64);
-    seamBelt.rotateY(Math.PI / 2);
-    const evoGeo = new THREE.CapsuleGeometry(0.84, 0.36, 24, 48);
-    const evoCoreGeo = new THREE.CapsuleGeometry(0.46, 0.22, 16, 32);
-    const evoRingGeo = new THREE.TorusGeometry(1.16, 0.040, 18, 64);
-    sharedGeos.capsule = { body, core, seamBelt, evoGeo, evoCoreGeo, evoRingGeo };
-  }
-  return sharedGeos.capsule;
-}
-
-function getSharedTorusKnot() {
-  if (!sharedGeos.torusKnot) {
-    sharedGeos.torusKnot = new THREE.TorusKnotGeometry(0.68, 0.17, 56, 12, 2, 3);
-    sharedGeos.knotHalo = new THREE.TorusGeometry(1.25, 0.04, 8, 24);
-  }
-  return { geo: sharedGeos.torusKnot, haloGeo: sharedGeos.knotHalo };
-}
-
-function getSharedSculptedRing() {
-  if (!sharedGeos.sculptRing) {
-    sharedGeos.sculptRing = {
-      body: new THREE.TorusGeometry(0.66, 0.175, 40, 88),
-      innerRim: new THREE.TorusGeometry(0.495, 0.022, 16, 80)
-    };
-  }
-  return sharedGeos.sculptRing;
-}
-
-function getSharedSculptedKnot() {
-  if (!sharedGeos.sculptKnot) {
-    sharedGeos.sculptKnot = {
-      body: new THREE.TorusKnotGeometry(0.54, 0.155, 144, 28, 2, 3),
-      coreGem: new THREE.IcosahedronGeometry(0.24, 0),
-      haloOuter: new THREE.TorusGeometry(0.92, 0.032, 16, 72),
-      haloInner: new THREE.TorusGeometry(0.84, 0.022, 14, 64),
-      node: new THREE.OctahedronGeometry(0.08, 0)
-    };
-  }
-  return sharedGeos.sculptKnot;
-}
-
-function getSharedSculptedSphere() {
-  if (!sharedGeos.sculptSphere) {
-    sharedGeos.sculptSphere = {
-      orb: new THREE.SphereGeometry(0.62, 48, 48),
-      belt: new THREE.TorusGeometry(0.635, 0.036, 16, 64),
-      stud: new THREE.SphereGeometry(0.055, 12, 12),
-      ring1: new THREE.TorusGeometry(0.79, 0.030, 16, 64),
-      ring2: new THREE.TorusGeometry(0.93, 0.032, 16, 72),
-      ring3: new THREE.TorusGeometry(1.01, 0.024, 16, 72),
-      diamondNode: new THREE.OctahedronGeometry(0.072, 0),
-      pearlNode: new THREE.SphereGeometry(0.064, 14, 14)
-    };
-  }
-  return sharedGeos.sculptSphere;
-}
-
-function getSharedPortalNexus() {
-  if (!sharedGeos.portalRingOuter) {
-    sharedGeos.portalRingOuter = new THREE.TorusGeometry(0.94, 0.044, 16, 64);
-    sharedGeos.portalRingInner = new THREE.TorusGeometry(0.70, 0.032, 14, 64);
-    sharedGeos.portalBead = new THREE.OctahedronGeometry(0.088, 0);
-  }
-  return {
-    outerRing: sharedGeos.portalRingOuter,
-    innerRing: sharedGeos.portalRingInner,
-    bead: sharedGeos.portalBead
-  };
-}
-
-function getSharedAsteroid() {
-  if (!sharedGeos.asteroid) {
-    sharedGeos.asteroid = new THREE.DodecahedronGeometry(1.0, 1);
-  }
-  return sharedGeos.asteroid;
-}
-
-function getSharedSaturnRing() {
-  if (!sharedGeos.saturnRing) {
-    sharedGeos.saturnRing = new THREE.PlaneGeometry(2.0, 2.0);
-  }
-  return sharedGeos.saturnRing;
-}
-
-function getSharedPulsarRing() {
-  if (!sharedGeos.pulsarRing) {
-    sharedGeos.pulsarRing = new THREE.TorusGeometry(0.96, 0.026, 14, 64);
-  }
-  return sharedGeos.pulsarRing;
-}
-
-function getSharedBlackHoleDisk() {
-  if (!sharedGeos.blackHoleDisk) {
-    sharedGeos.blackHoleDisk = new THREE.PlaneGeometry(2.0, 2.0);
-    sharedGeos.einsteinRing = new THREE.TorusGeometry(0.76, 0.024, 16, 64);
-  }
-  return { disk: sharedGeos.blackHoleDisk, einstein: sharedGeos.einsteinRing };
-}
-
-export let tileGraphicsQuality = 'medium';
-export function setTileGraphicsQuality(quality) {
-  tileGraphicsQuality = quality;
-}
 
 export class Tile3D {
   constructor(layer, row, col, value, scene, shape = 'auto_evolution', isBomb = false, bombCountdown = 5, isWildcard = false) {
@@ -356,477 +101,285 @@ export class Tile3D {
   }
 
   disposeClonedMaterials() {
-    if (this.innerMesh) {
-      this.innerMesh.traverse((child) => {
+    const disposed = new Set();
+    const disposeUnique = (mat) => {
+      if (!mat || disposed.has(mat)) return;
+      disposed.add(mat);
+      gsap.killTweensOf(mat);
+      if (mat.dispose) mat.dispose();
+    };
+    const disposeBranch = (root) => {
+      if (!root) return;
+      root.traverse((child) => {
         if (child === this.bombRing || child === this.contactShadowMesh) return;
-        if (child.material) {
-          if (Array.isArray(child.material)) {
-            child.material.forEach(m => m && m.dispose && m.dispose());
-          } else if (child.material.dispose) {
-            child.material.dispose();
-          }
-        }
+        if (!child.material) return;
+        if (Array.isArray(child.material)) child.material.forEach(disposeUnique);
+        else disposeUnique(child.material);
       });
-    }
-    if (this.labelSprite) {
-      if (this.labelSprite.material && this.labelSprite.material.dispose) {
-        this.labelSprite.material.dispose();
-      }
-    }
-    if (this.decorGroup) {
-      this.decorGroup.traverse((child) => {
-        if (child === this.bombRing || child === this.contactShadowMesh) return;
-        if (child.material) {
-          if (Array.isArray(child.material)) {
-            child.material.forEach(m => m.dispose && m.dispose());
-          } else if (child.material.dispose) {
-            child.material.dispose();
-          }
-        }
-      });
-    }
+    };
+
+    disposeBranch(this.innerMesh);
+    disposeBranch(this.decorGroup);
+    if (this.labelSprite?.material) disposeUnique(this.labelSprite.material);
   }
 
-  buildGeometry() {
-    // Clean up existing mesh references and dispose cloned materials
+  _buildFacetedCrystal(size, geoPair, sx, sy, sz, coreRatio, rotY = 0) {
+    const { geo, edges } = geoPair;
+    const mat = textureManager.getOctahedronMaterial(this.value, this.isBomb);
+    this.innerMesh = new THREE.Mesh(geo, mat.clone());
+    if (rotY) this.innerMesh.rotation.y = rotY;
+    this.innerMesh.scale.set(sx, sy, sz);
+    this.group.add(this.innerMesh);
+
+    const coreMat = textureManager.getOctahedronCoreMaterial(this.value, this.isBomb);
+    const coreMesh = new THREE.Mesh(geo, coreMat.clone());
+    if (rotY) coreMesh.rotation.y = rotY;
+    coreMesh.scale.set(sx * coreRatio, sy * coreRatio, sz * coreRatio);
+    this.decorGroup.add(coreMesh);
+
+    const lineMat = textureManager.getOctahedronLineMaterial(this.value, this.isBomb);
+    const lines = new THREE.LineSegments(edges, lineMat.clone());
+    if (rotY) lines.rotation.y = rotY;
+    lines.scale.set(sx * 1.002, sy * 1.002, sz * 1.002);
+    this.decorGroup.add(lines);
+
+    this.addBillboardLabel(size);
+  }
+
+  _resetMeshRefs() {
     this.disposeClonedMaterials();
     if (this.innerMesh) {
       this.group.remove(this.innerMesh);
       this.innerMesh = null;
     }
     while (this.decorGroup.children.length > 0) {
-      const child = this.decorGroup.children[0];
-      this.decorGroup.remove(child);
+      this.decorGroup.remove(this.decorGroup.children[0]);
     }
-    this.contactShadowMesh = null;
-    this.ring1 = null;
-    this.ring2 = null;
-    this.ring3 = null;
-    this.torusOuterRing = null;
-    this.torusInnerGroup = null;
+    const nullFields = [
+      'contactShadowMesh', 'bombRing', 'ring1', 'ring2', 'ring3',
+      'torusOuterRing', 'torusInnerGroup', 'capsuleRing1', 'capsuleRing2',
+      'knotHalo', 'knotInnerHalo', 'hexHalo', 'hexCore', 'prismHalo', 'prismCore',
+      'portalOuter', 'portalInner', 'portalBeadGroup', 'saturnRing',
+      'pulsarRing1', 'pulsarRing2', 'blackHoleDisk', 'einsteinRing'
+    ];
+    for (const k of nullFields) this[k] = null;
     this._ringPhase = 0;
-    this.capsuleRing1 = null;
-    this.capsuleRing2 = null;
-    this.knotHalo = null;
-    this.knotInnerHalo = null;
-    this.hexHalo = null;
-    this.hexCore = null;
-    this.prismHalo = null;
-    this.prismCore = null;
-    this.portalOuter = null;
-    this.portalInner = null;
-    this.portalBeadGroup = null;
-    this.saturnRing = null;
-    this.pulsarRing1 = null;
-    this.pulsarRing2 = null;
-    this.blackHoleDisk = null;
-    this.einsteinRing = null;
     if (this.labelSprite) {
       this.group.remove(this.labelSprite);
       this.labelSprite = null;
     }
+  }
 
-    const { size, height } = getTileDimensions();
-    const effShape = this.getEffectiveShape();
+  _buildCoreSphere(size) {
+    const radius = size * 0.49;
+    const g = getSharedSculptedSphere();
+    const bodyMat = textureManager.getSculptedBodyMaterial(this.value, this.isBomb, this.isWildcard);
+    const accentMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
+    const nodeMat = textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard);
 
-    if (effShape === 'rounded_cube') {
-      const geo = getSharedRoundedBox(size, height);
-      const mats = textureManager.getTileMaterials(this.value, this.isBomb, this.bombCountdown, this.isWildcard);
-      this.innerMesh = new THREE.Mesh(geo, mats.map(m => m.clone()));
-      this.group.add(this.innerMesh);
+    this.innerMesh = new THREE.Mesh(g.orb, bodyMat.clone());
+    this.innerMesh.scale.set(radius, radius, radius);
+    this.group.add(this.innerMesh);
 
-      // 3D Prestige Aura for 1024 (Platinum Diamond) & 2048 (Imperial 24K Gold)
-      if (this.value === 1024 && !this.isBomb) {
-        this.buildPrestige1024Aura(size);
-      } else if (this.value >= 2048 && !this.isBomb) {
-        this.buildPrestige2048Aura(size);
-      }
-    } else if (effShape === 'crystal_octahedron') {
-      const radius = size * 0.48;
-      const { geo, edges } = getSharedOctahedron();
-      const mat = textureManager.getOctahedronMaterial(this.value, this.isBomb);
-      this.innerMesh = new THREE.Mesh(geo, mat.clone());
-      this.innerMesh.scale.set(radius, radius, radius);
-      this.group.add(this.innerMesh);
+    const belt = new THREE.Mesh(g.belt, accentMat.clone());
+    belt.rotation.x = Math.PI / 2;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const stud = new THREE.Mesh(g.stud, nodeMat.clone());
+      stud.position.set(Math.cos(a) * 0.65, Math.sin(a) * 0.65, 0);
+      belt.add(stud);
+    }
+    this.innerMesh.add(belt);
 
-      // Inner glowing core
-      const coreMat = textureManager.getOctahedronCoreMaterial(this.value, this.isBomb);
-      const coreMesh = new THREE.Mesh(geo, coreMat.clone());
-      coreMesh.scale.set(radius * 0.48, radius * 0.48, radius * 0.48);
-      this.decorGroup.add(coreMesh);
+    const ring1 = new THREE.Mesh(g.ring1, accentMat.clone());
+    ring1.scale.set(radius, radius, radius);
+    ring1.rotation.set(Math.PI / 3.4, Math.PI / 6, 0);
+    for (const s of [-1, 1]) {
+      const gem = new THREE.Mesh(g.diamondNode, nodeMat.clone());
+      gem.position.set(s * 0.79, 0, 0);
+      ring1.add(gem);
+    }
+    this.decorGroup.add(ring1);
+    this.ring1 = ring1;
 
-      const lineMat = textureManager.getOctahedronLineMaterial(this.value, this.isBomb);
-      const lines = new THREE.LineSegments(edges, lineMat.clone());
-      lines.scale.set(radius * 1.002, radius * 1.002, radius * 1.002);
-      this.decorGroup.add(lines);
+    const ring2 = new THREE.Mesh(g.ring2, accentMat.clone());
+    ring2.scale.set(radius, radius, radius);
+    ring2.rotation.set(-Math.PI / 3.2, 0, Math.PI / 4);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const pearl = new THREE.Mesh(g.pearlNode, nodeMat.clone());
+      pearl.position.set(Math.cos(a) * 0.93, Math.sin(a) * 0.93, 0);
+      ring2.add(pearl);
+    }
+    this.decorGroup.add(ring2);
+    this.ring2 = ring2;
 
-      this.addBillboardLabel(size);
-    } else if (effShape === 'core_sphere') {
-      const radius = size * 0.49;
-      const g = getSharedSculptedSphere();
-      const bodyMat = textureManager.getSculptedBodyMaterial(this.value, this.isBomb, this.isWildcard);
-      const accentMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
-      const nodeMat = textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard);
+    if ((this.value >= 2048 || this.isWildcard) && !this.isBomb) {
+      const ring3 = new THREE.Mesh(g.ring3, nodeMat.clone());
+      ring3.scale.set(radius, radius, radius);
+      ring3.rotation.x = Math.PI / 2;
+      this.decorGroup.add(ring3);
+      this.ring3 = ring3;
+    }
 
-      this.innerMesh = new THREE.Mesh(g.orb, bodyMat.clone());
-      this.innerMesh.scale.set(radius, radius, radius);
-      this.group.add(this.innerMesh);
+    this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.64 });
+  }
 
-      // Hugging Equatorial Metallic Collar + 4 Bezel Rivets
-      const belt = new THREE.Mesh(g.belt, accentMat.clone());
-      belt.rotation.x = Math.PI / 2;
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2;
-        const stud = new THREE.Mesh(g.stud, nodeMat.clone());
-        stud.position.set(Math.cos(a) * 0.65, Math.sin(a) * 0.65, 0);
-        belt.add(stud);
-      }
-      this.innerMesh.add(belt);
-
-      // Precision Astrolabe Gimbal Ring 1 (carries 2 opposite diamond nodes)
-      const ring1 = new THREE.Mesh(g.ring1, accentMat.clone());
-      ring1.scale.set(radius, radius, radius);
-      ring1.rotation.set(Math.PI / 3.4, Math.PI / 6, 0);
-      for (const s of [-1, 1]) {
-        const gem = new THREE.Mesh(g.diamondNode, nodeMat.clone());
-        gem.position.set(s * 0.79, 0, 0);
-        ring1.add(gem);
-      }
-      this.decorGroup.add(ring1);
-      this.ring1 = ring1;
-
-      // Celestial Astrolabe Gimbal Ring 2 (carries 4 glowing orbital pearls)
-      const ring2 = new THREE.Mesh(g.ring2, accentMat.clone());
-      ring2.scale.set(radius, radius, radius);
-      ring2.rotation.set(-Math.PI / 3.2, 0, Math.PI / 4);
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2;
-        const pearl = new THREE.Mesh(g.pearlNode, nodeMat.clone());
-        pearl.position.set(Math.cos(a) * 0.93, Math.sin(a) * 0.93, 0);
-        ring2.add(pearl);
-      }
-      this.decorGroup.add(ring2);
-      this.ring2 = ring2;
-
-      // Sovereign 2048+ Meridian Gyro Ring 3
-      if ((this.value >= 2048 || this.isWildcard) && !this.isBomb) {
-        const ring3 = new THREE.Mesh(g.ring3, nodeMat.clone());
-        ring3.scale.set(radius, radius, radius);
-        ring3.rotation.x = Math.PI / 2;
-        this.decorGroup.add(ring3);
-        this.ring3 = ring3;
-      }
-
-      this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.64 });
-    } else if (effShape === 'hex_prism') {
-      const radius = size * 0.46;
-      const h = height * 0.90;
-      const { geo, edges } = getSharedHexCylinder();
-      const mat = textureManager.getOctahedronMaterial(this.value, this.isBomb);
-      this.innerMesh = new THREE.Mesh(geo, mat.clone());
-      this.innerMesh.scale.set(radius, h, radius);
-      this.group.add(this.innerMesh);
-
-      // Inner glowing core
-      const coreMat = textureManager.getOctahedronCoreMaterial(this.value, this.isBomb);
-      const coreMesh = new THREE.Mesh(geo, coreMat.clone());
-      coreMesh.scale.set(radius * 0.5, h * 0.5, radius * 0.5);
-      this.decorGroup.add(coreMesh);
-
-      // Wireframe neon edge lines
-      const lineMat = textureManager.getOctahedronLineMaterial(this.value, this.isBomb);
-      const lines = new THREE.LineSegments(edges, lineMat.clone());
-      lines.scale.set(radius * 1.002, h * 1.002, radius * 1.002);
-      this.decorGroup.add(lines);
-
-      this.addBillboardLabel(size);
-    } else if (effShape === 'cyber_pyramid') {
-      const radius = size * 0.47;
-      const h = height * 1.15;
-      const { geo, edges } = getSharedCone();
-      const mat = textureManager.getOctahedronMaterial(this.value, this.isBomb);
-      this.innerMesh = new THREE.Mesh(geo, mat.clone());
-      this.innerMesh.rotation.y = Math.PI / 4;
-      this.innerMesh.scale.set(radius, h, radius);
-      this.group.add(this.innerMesh);
-
-      // Inner glowing core
-      const coreMat = textureManager.getOctahedronCoreMaterial(this.value, this.isBomb);
-      const coreMesh = new THREE.Mesh(geo, coreMat.clone());
-      coreMesh.rotation.y = Math.PI / 4;
-      coreMesh.scale.set(radius * 0.45, h * 0.45, radius * 0.45);
-      this.decorGroup.add(coreMesh);
-
-      // Wireframe neon edges
-      const lineMat = textureManager.getOctahedronLineMaterial(this.value, this.isBomb);
-      const lines = new THREE.LineSegments(edges, lineMat.clone());
-      lines.rotation.y = Math.PI / 4;
-      lines.scale.set(radius * 1.002, h * 1.002, radius * 1.002);
-      this.decorGroup.add(lines);
-
-      this.addBillboardLabel(size);
-    } else if (effShape === 'star_dodecahedron') {
-      const radius = size * 0.46;
-      const { geo, edges } = getSharedDodecahedron();
-      const mat = textureManager.getOctahedronMaterial(this.value, this.isBomb);
-      this.innerMesh = new THREE.Mesh(geo, mat.clone());
-      this.innerMesh.scale.set(radius, radius, radius);
-      this.group.add(this.innerMesh);
-
-      // Inner glowing core
-      const coreMat = textureManager.getOctahedronCoreMaterial(this.value, this.isBomb);
-      const coreMesh = new THREE.Mesh(geo, coreMat.clone());
-      coreMesh.scale.set(radius * 0.45, radius * 0.45, radius * 0.45);
-      this.decorGroup.add(coreMesh);
-
-      // Faceted glittering wireframe lines
-      const lineMat = textureManager.getOctahedronLineMaterial(this.value, this.isBomb);
-      const lines = new THREE.LineSegments(edges, lineMat.clone());
-      lines.scale.set(radius * 1.002, radius * 1.002, radius * 1.002);
-      this.decorGroup.add(lines);
-
-      this.addBillboardLabel(size);
-    } else if (effShape === 'plasma_torus') {
-      const radius = size * 0.50;
-      const g = getSharedSculptedRing();
-      const bodyMat = textureManager.getSculptedBodyMaterial(this.value, this.isBomb, this.isWildcard);
-      const nodeMat = textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard);
-
-      // Minimalist Luxury Sculpted Torus Ring + Slim Inner Luminous Bore Rim
-      this.innerMesh = new THREE.Mesh(g.body, bodyMat.clone());
-      this.innerMesh.scale.set(radius, radius, radius);
-      this.innerMesh.rotation.set(Math.PI / 2 + 0.14, 0.12, 0);
-      this.group.add(this.innerMesh);
-
-      const innerRim = new THREE.Mesh(g.innerRim, nodeMat.clone());
-      this.innerMesh.add(innerRim);
-
-      this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.56 });
-    } else if (effShape === 'prism_triangle') {
+  _buildChronoCapsule(size) {
+    const g = getSharedCapsule();
+    if (this.shapeType === 'auto_evolution') {
       const radius = size * 0.45;
-      const h = height * 0.88;
-      const { geo, edges } = getSharedTrianglePrism();
-      const mat = textureManager.getOctahedronMaterial(this.value, this.isBomb);
-      this.innerMesh = new THREE.Mesh(geo, mat.clone());
-      this.innerMesh.scale.set(radius, h, radius);
-      this.group.add(this.innerMesh);
-
-      // Inner glowing core
+      const crystalMat = textureManager.getOctahedronMaterial(this.value, this.isBomb);
       const coreMat = textureManager.getOctahedronCoreMaterial(this.value, this.isBomb);
-      const coreMesh = new THREE.Mesh(geo, coreMat.clone());
-      coreMesh.scale.set(radius * 0.48, h * 0.48, radius * 0.48);
-      this.decorGroup.add(coreMesh);
+      const isLight = textureManager._isLight();
+      const ringMat = isLight
+        ? textureManager.getSculptedCrystalCoreMaterial(this.value, this.isBomb, this.isWildcard, true)
+        : textureManager.getTorusMaterial(this.value, this.isBomb);
 
-      // Neon edges
-      const lineMat = textureManager.getOctahedronLineMaterial(this.value, this.isBomb);
-      const lines = new THREE.LineSegments(edges, lineMat.clone());
-      lines.scale.set(radius * 1.002, h * 1.002, radius * 1.002);
-      this.decorGroup.add(lines);
-
-      this.addBillboardLabel(size);
-    } else if (effShape === 'stellar_icosahedron') {
-      const radius = size * 0.46;
-      const { geo, edges } = getSharedIcosahedron();
-      const mat = textureManager.getOctahedronMaterial(this.value, this.isBomb);
-      this.innerMesh = new THREE.Mesh(geo, mat.clone());
+      this.innerMesh = new THREE.Mesh(g.evoGeo, crystalMat.clone());
       this.innerMesh.scale.set(radius, radius, radius);
       this.group.add(this.innerMesh);
+      this.innerMesh.add(new THREE.Mesh(g.evoCoreGeo, coreMat.clone()));
 
-      // Inner glowing core
-      const coreMat = textureManager.getOctahedronCoreMaterial(this.value, this.isBomb);
-      const coreMesh = new THREE.Mesh(geo, coreMat.clone());
-      coreMesh.scale.set(radius * 0.46, radius * 0.46, radius * 0.46);
-      this.decorGroup.add(coreMesh);
+      const ring1 = new THREE.Mesh(g.evoRingGeo, ringMat.clone());
+      ring1.scale.set(radius, radius, radius);
+      ring1.rotation.set(Math.PI / 3.2, Math.PI / 6, 0);
+      this.decorGroup.add(ring1);
+      this.capsuleRing1 = ring1;
 
-      // 20-facet wireframe lines
-      const lineMat = textureManager.getOctahedronLineMaterial(this.value, this.isBomb);
-      const lines = new THREE.LineSegments(edges, lineMat.clone());
-      lines.scale.set(radius * 1.002, radius * 1.002, radius * 1.002);
-      this.decorGroup.add(lines);
+      const ring2 = new THREE.Mesh(g.evoRingGeo, ringMat.clone());
+      ring2.scale.set(radius * 0.94, radius * 0.94, radius * 0.94);
+      ring2.rotation.set(-Math.PI / 3.2, -Math.PI / 6, 0);
+      this.decorGroup.add(ring2);
+      this.capsuleRing2 = ring2;
 
-      this.addBillboardLabel(size);
-    } else if (effShape === 'chrono_capsule') {
-      const g = getSharedCapsule();
-      if (this.shapeType === 'auto_evolution') {
-        // Classic upright Quantum Crystal Capsule harmonized with 4..128 soft glowing badge style
-        const radius = size * 0.45;
-        const crystalMat = textureManager.getOctahedronMaterial(this.value, this.isBomb);
-        const coreMat = textureManager.getOctahedronCoreMaterial(this.value, this.isBomb);
-        const isLight = textureManager.currentTheme === 'gentle_light' || textureManager.currentTheme === 'zen_clay';
-        const ringMat = isLight
-          ? textureManager.getSculptedCrystalCoreMaterial(this.value, this.isBomb, this.isWildcard, true)
-          : textureManager.getTorusMaterial(this.value, this.isBomb);
+      this.addBillboardLabel(size, { scaleFactor: 0.80 });
+    } else {
+      const radius = size * 0.50;
+      const shellMat = textureManager.getSculptedCrystalMaterial(this.value, this.isBomb, this.isWildcard, true);
+      const coreMat = textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard);
+      const beltMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
 
-        this.innerMesh = new THREE.Mesh(g.evoGeo, crystalMat.clone());
-        this.innerMesh.scale.set(radius, radius, radius);
-        this.group.add(this.innerMesh);
-
-        const coreCapsule = new THREE.Mesh(g.evoCoreGeo, coreMat.clone());
-        this.innerMesh.add(coreCapsule);
-
-        const ring1 = new THREE.Mesh(g.evoRingGeo, ringMat.clone());
-        ring1.scale.set(radius, radius, radius);
-        ring1.rotation.set(Math.PI / 3.2, Math.PI / 6, 0);
-        this.decorGroup.add(ring1);
-        this.capsuleRing1 = ring1;
-
-        const ring2 = new THREE.Mesh(g.evoRingGeo, ringMat.clone());
-        ring2.scale.set(radius * 0.94, radius * 0.94, radius * 0.94);
-        ring2.rotation.set(-Math.PI / 3.2, -Math.PI / 6, 0);
-        this.decorGroup.add(ring2);
-        this.capsuleRing2 = ring2;
-
-        this.addBillboardLabel(size, { scaleFactor: 0.80 });
-      } else {
-        const radius = size * 0.50;
-        const shellMat = textureManager.getSculptedCrystalMaterial(this.value, this.isBomb, this.isWildcard, true);
-        const coreMat = textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard);
-        const beltMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
-
-        // Minimalist Horizontal Glass Ampoule Capsule + Glowing Core Pill + Single Waist Collar
-        this.innerMesh = new THREE.Mesh(g.body, shellMat.clone());
-        this.innerMesh.scale.set(radius, radius, radius);
-        this.innerMesh.rotation.y = Math.PI / 5;
-        this.innerMesh.renderOrder = 2;
-        this.group.add(this.innerMesh);
-
-        const corePill = new THREE.Mesh(g.core, coreMat.clone());
-        corePill.renderOrder = 1;
-        this.innerMesh.add(corePill);
-
-        const seamBelt = new THREE.Mesh(g.seamBelt, beltMat.clone());
-        this.innerMesh.add(seamBelt);
-
-        this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.56 });
-      }
-    } else if (effShape === 'quantum_knot') {
-      const radius = size * 0.48;
-      const g = getSharedSculptedKnot();
-      const bodyMat = textureManager.getSculptedBodyMaterial(this.value, this.isBomb, this.isWildcard);
-      const accentMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
-      const nodeMat = textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard);
-
-      this.innerMesh = new THREE.Mesh(g.body, bodyMat.clone());
+      this.innerMesh = new THREE.Mesh(g.body, shellMat.clone());
       this.innerMesh.scale.set(radius, radius, radius);
+      this.innerMesh.rotation.y = Math.PI / 5;
+      this.innerMesh.renderOrder = 2;
       this.group.add(this.innerMesh);
 
-      // Glowing Faceted Energy Heart Seated Inside Trefoil Cavity
-      const coreCrystal = new THREE.Mesh(g.coreGem, nodeMat.clone());
-      this.innerMesh.add(coreCrystal);
+      const corePill = new THREE.Mesh(g.core, coreMat.clone());
+      corePill.renderOrder = 1;
+      this.innerMesh.add(corePill);
+      this.innerMesh.add(new THREE.Mesh(g.seamBelt, beltMat.clone()));
+      this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.56 });
+    }
+  }
 
-      // Primary Precision Gimbal Halo Ring with 3-Fold Diamond Nodes (Matching Trefoil Symmetry)
-      const halo = new THREE.Mesh(g.haloOuter, accentMat.clone());
-      halo.scale.set(radius, radius, radius);
-      halo.rotation.x = Math.PI / 3;
-      for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * Math.PI * 2;
-        const bead = new THREE.Mesh(g.node, nodeMat.clone());
-        bead.position.set(Math.cos(a) * 0.92, Math.sin(a) * 0.92, 0);
-        halo.add(bead);
-      }
-      this.decorGroup.add(halo);
-      this.knotHalo = halo;
+  _buildQuantumKnot(size) {
+    const radius = size * 0.48;
+    const g = getSharedSculptedKnot();
+    const bodyMat = textureManager.getSculptedBodyMaterial(this.value, this.isBomb, this.isWildcard);
+    const accentMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
+    const nodeMat = textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard);
 
-      // Secondary Cross-Tilted Inner Orbital Filament
-      const innerHalo = new THREE.Mesh(g.haloInner, nodeMat.clone());
-      innerHalo.scale.set(radius, radius, radius);
-      innerHalo.rotation.set(-Math.PI / 3.5, Math.PI / 4, 0);
-      this.decorGroup.add(innerHalo);
-      this.knotInnerHalo = innerHalo;
+    this.innerMesh = new THREE.Mesh(g.body, bodyMat.clone());
+    this.innerMesh.scale.set(radius, radius, radius);
+    this.group.add(this.innerMesh);
+    this.innerMesh.add(new THREE.Mesh(g.coreGem, nodeMat.clone()));
 
-      this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.62 });
-    } else if (effShape === 'portal_nexus') {
-      const radius = size * 0.49;
-      const { outerRing, innerRing, bead } = getSharedPortalNexus();
-      const accentMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
-      const bodyMat = textureManager.getSculptedBodyMaterial(this.value, this.isBomb, this.isWildcard);
-      const nodeMat = textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard);
+    const halo = new THREE.Mesh(g.haloOuter, accentMat.clone());
+    halo.scale.set(radius, radius, radius);
+    halo.rotation.x = Math.PI / 3;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const bead = new THREE.Mesh(g.node, nodeMat.clone());
+      bead.position.set(Math.cos(a) * 0.92, Math.sin(a) * 0.92, 0);
+      halo.add(bead);
+    }
+    this.decorGroup.add(halo);
+    this.knotHalo = halo;
 
-      // Outer Portal Ring
-      const rOuter = new THREE.Mesh(outerRing, accentMat.clone());
-      rOuter.scale.set(radius, radius, radius);
-      rOuter.rotation.x = Math.PI / 2;
-      this.decorGroup.add(rOuter);
-      this.portalOuter = rOuter;
+    const innerHalo = new THREE.Mesh(g.haloInner, nodeMat.clone());
+    innerHalo.scale.set(radius, radius, radius);
+    innerHalo.rotation.set(-Math.PI / 3.5, Math.PI / 4, 0);
+    this.decorGroup.add(innerHalo);
+    this.knotInnerHalo = innerHalo;
 
-      // Inner Counter-Rotating Ring
-      const rInner = new THREE.Mesh(innerRing, nodeMat.clone());
-      rInner.scale.set(radius, radius, radius);
-      rInner.rotation.x = Math.PI / 2.6;
-      this.decorGroup.add(rInner);
-      this.portalInner = rInner;
+    this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.62 });
+  }
 
-      // Mirror-Smooth Central Energy Core Sphere
-      const sphereGeo = getSharedSculptedSphere().orb;
-      this.innerMesh = new THREE.Mesh(sphereGeo, bodyMat.clone());
-      this.innerMesh.scale.set(radius * 0.65, radius * 0.65, radius * 0.65);
-      this.group.add(this.innerMesh);
+  _buildPortalNexus(size) {
+    const radius = size * 0.49;
+    const { outerRing, innerRing, bead } = getSharedPortalNexus();
+    const accentMat = textureManager.getSculptedAccentMaterial(this.value, this.isBomb, this.isWildcard);
+    const bodyMat = textureManager.getSculptedBodyMaterial(this.value, this.isBomb, this.isWildcard);
+    const nodeMat = textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard);
 
-      // 4 Orbiting Diamond Satellites
-      this.portalBeadGroup = new THREE.Group();
-      this.decorGroup.add(this.portalBeadGroup);
-      for (let b = 0; b < 4; b++) {
-        const beadMesh = new THREE.Mesh(bead, nodeMat.clone());
-        beadMesh.scale.set(radius, radius, radius);
-        const angle = (b * Math.PI) / 2;
-        const dist = radius * 0.94;
-        beadMesh.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
-        this.portalBeadGroup.add(beadMesh);
-      }
+    const rOuter = new THREE.Mesh(outerRing, accentMat.clone());
+    rOuter.scale.set(radius, radius, radius);
+    rOuter.rotation.x = Math.PI / 2;
+    this.decorGroup.add(rOuter);
+    this.portalOuter = rOuter;
 
-      this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.58 });
-    } else if (effShape === 'asteroid') {
-      const radius = size * 0.36;
-      const geo = getSharedAsteroid();
-      const mat = textureManager.getCelestialMaterial('asteroid', this.value);
-      this.innerMesh = new THREE.Mesh(geo, mat.clone());
-      this.innerMesh.scale.set(radius, radius, radius);
+    const rInner = new THREE.Mesh(innerRing, nodeMat.clone());
+    rInner.scale.set(radius, radius, radius);
+    rInner.rotation.x = Math.PI / 2.6;
+    this.decorGroup.add(rInner);
+    this.portalInner = rInner;
+
+    this.innerMesh = new THREE.Mesh(getSharedSculptedSphere().orb, bodyMat.clone());
+    this.innerMesh.scale.set(radius * 0.65, radius * 0.65, radius * 0.65);
+    this.group.add(this.innerMesh);
+
+    this.portalBeadGroup = new THREE.Group();
+    this.decorGroup.add(this.portalBeadGroup);
+    for (let b = 0; b < 4; b++) {
+      const beadMesh = new THREE.Mesh(bead, nodeMat.clone());
+      beadMesh.scale.set(radius, radius, radius);
+      const angle = (b * Math.PI) / 2;
+      beadMesh.position.set(Math.cos(angle) * radius * 0.94, 0, Math.sin(angle) * radius * 0.94);
+      this.portalBeadGroup.add(beadMesh);
+    }
+
+    this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.58 });
+  }
+
+  _buildCelestialShape(effShape, size) {
+    if (effShape === 'asteroid') {
+      const r = size * 0.36;
+      this.innerMesh = new THREE.Mesh(getSharedAsteroid(), textureManager.getCelestialMaterial('asteroid', this.value).clone());
+      this.innerMesh.scale.set(r, r, r);
       this.group.add(this.innerMesh);
       this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.60 });
-    } else if (effShape === 'magma_planet') {
-      const orbRadius = size * 0.48;
-      const geo = getSharedSculptedSphere().orb;
-      const mat = textureManager.getCelestialMaterial('magma', this.value);
-      this.innerMesh = new THREE.Mesh(geo, mat.clone());
-      this.innerMesh.scale.set(orbRadius, orbRadius, orbRadius);
-      this.group.add(this.innerMesh);
-      this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.58 });
-    } else if (effShape === 'gas_giant') {
-      const orbRadius = size * 0.50;
-      const geo = getSharedSculptedSphere().orb;
-      const mat = textureManager.getCelestialMaterial('gas_giant', this.value);
-      this.innerMesh = new THREE.Mesh(geo, mat.clone());
-      this.innerMesh.scale.set(orbRadius, orbRadius, orbRadius);
-      this.innerMesh.rotation.z = (15 * Math.PI) / 180;
+    } else if (effShape === 'magma_planet' || effShape === 'gas_giant') {
+      const isGas = effShape === 'gas_giant';
+      const r = size * (isGas ? 0.50 : 0.48);
+      this.innerMesh = new THREE.Mesh(
+        getSharedSculptedSphere().orb,
+        textureManager.getCelestialMaterial(isGas ? 'gas_giant' : 'magma', this.value).clone()
+      );
+      this.innerMesh.scale.set(r, r, r);
+      if (isGas) this.innerMesh.rotation.z = (15 * Math.PI) / 180;
       this.group.add(this.innerMesh);
       this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.58 });
     } else if (effShape === 'saturn_rings') {
       const tileR = size * 0.49;
-      const planetScale = tileR * 0.86;
-      const geo = getSharedSculptedSphere().orb;
-      const mat = textureManager.getCelestialMaterial('saturn', this.value);
-      this.innerMesh = new THREE.Mesh(geo, mat.clone());
-      this.innerMesh.scale.set(planetScale, planetScale, planetScale);
+      const pScale = tileR * 0.86;
+      this.innerMesh = new THREE.Mesh(getSharedSculptedSphere().orb, textureManager.getCelestialMaterial('saturn', this.value).clone());
+      this.innerMesh.scale.set(pScale, pScale, pScale);
       this.innerMesh.rotation.z = (22 * Math.PI) / 180;
       this.group.add(this.innerMesh);
 
-      const ringGeo = getSharedSaturnRing();
-      const ringMat = textureManager.getCelestialMaterial('saturn_ring', this.value);
-      const ringMesh = new THREE.Mesh(ringGeo, ringMat.clone());
-      // PlaneGeometry(2x2) scaled to tileR sits strictly within cell (outer = tileR)
+      const ringMesh = new THREE.Mesh(getSharedSaturnRing(), textureManager.getCelestialMaterial('saturn_ring', this.value).clone());
       ringMesh.scale.set(tileR, tileR, tileR);
       ringMesh.rotation.x = Math.PI / 2.25;
       ringMesh.rotation.y = (22 * Math.PI) / 180;
       this.decorGroup.add(ringMesh);
       this.saturnRing = ringMesh;
-
       this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.54 });
     } else if (effShape === 'pulsar_star') {
       const tileR = size * 0.48;
       const orbScale = tileR * 0.90;
-      const geo = getSharedSculptedSphere().orb;
-      const mat = textureManager.getCelestialMaterial('pulsar', this.value);
-      this.innerMesh = new THREE.Mesh(geo, mat.clone());
+      this.innerMesh = new THREE.Mesh(getSharedSculptedSphere().orb, textureManager.getCelestialMaterial('pulsar', this.value).clone());
       this.innerMesh.scale.set(orbScale, orbScale, orbScale);
       this.group.add(this.innerMesh);
 
@@ -835,58 +388,93 @@ export class Tile3D {
       const ring1 = new THREE.Mesh(ringGeo, accentMat.clone());
       ring1.scale.set(tileR * 0.96, tileR * 0.96, tileR * 0.96);
       ring1.rotation.x = Math.PI / 3;
-      this.decorGroup.add(ring1);
-      this.pulsarRing1 = ring1;
-
       const ring2 = new THREE.Mesh(ringGeo, accentMat.clone());
       ring2.scale.set(tileR * 0.98, tileR * 0.98, tileR * 0.98);
       ring2.rotation.x = -Math.PI / 3.4;
-      this.decorGroup.add(ring2);
+      this.decorGroup.add(ring1, ring2);
+      this.pulsarRing1 = ring1;
       this.pulsarRing2 = ring2;
-
       this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.58 });
     } else if (effShape === 'black_hole') {
       const tileR = size * 0.49;
       const orbScale = tileR * 0.80;
-      const geo = getSharedSculptedSphere().orb;
-      const coreMat = textureManager.getCelestialMaterial('black_hole_core', this.value);
-      this.innerMesh = new THREE.Mesh(geo, coreMat.clone());
+      this.innerMesh = new THREE.Mesh(getSharedSculptedSphere().orb, textureManager.getCelestialMaterial('black_hole_core', this.value).clone());
       this.innerMesh.scale.set(orbScale, orbScale, orbScale);
       this.group.add(this.innerMesh);
 
       const { disk, einstein } = getSharedBlackHoleDisk();
-      const diskMat = textureManager.getCelestialMaterial('black_hole_disk', this.value);
-      const diskMesh = new THREE.Mesh(disk, diskMat.clone());
+      const diskMesh = new THREE.Mesh(disk, textureManager.getCelestialMaterial('black_hole_disk', this.value).clone());
       diskMesh.scale.set(tileR, tileR, tileR);
       diskMesh.rotation.x = Math.PI / 2.65;
-      this.decorGroup.add(diskMesh);
-      this.blackHoleDisk = diskMesh;
-
-      const einsteinMat = textureManager.getCelestialMaterial('einstein_ring', this.value);
-      const einsteinMesh = new THREE.Mesh(einstein, einsteinMat.clone());
+      const einsteinMesh = new THREE.Mesh(einstein, textureManager.getCelestialMaterial('einstein_ring', this.value).clone());
       einsteinMesh.scale.set(tileR * 0.92, tileR * 0.92, tileR * 0.92);
       einsteinMesh.rotation.x = Math.PI / 7;
-      this.decorGroup.add(einsteinMesh);
+      this.decorGroup.add(diskMesh, einsteinMesh);
+      this.blackHoleDisk = diskMesh;
       this.einsteinRing = einsteinMesh;
-
       this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.54 });
     }
+  }
 
-    // Bomb indicator ring with shared geometry & cached material
+  buildGeometry() {
+    this._resetMeshRefs();
+    const { size, height } = getTileDimensions();
+    const effShape = this.getEffectiveShape();
+
+    if (effShape === 'rounded_cube') {
+      const geo = getSharedRoundedBox(size, height);
+      const mats = textureManager.getTileMaterials(this.value, this.isBomb, this.bombCountdown, this.isWildcard);
+      const sideClone = mats[0].clone();
+      const faceClone = mats[2].clone();
+      this.innerMesh = new THREE.Mesh(geo, [sideClone, sideClone, faceClone, sideClone, sideClone, sideClone]);
+      this.group.add(this.innerMesh);
+      if (this.value === 1024 && !this.isBomb) this.buildPrestige1024Aura(size);
+      else if (this.value >= 2048 && !this.isBomb) this.buildPrestige2048Aura(size);
+    } else if (effShape === 'crystal_octahedron') {
+      const r = size * 0.48;
+      this._buildFacetedCrystal(size, getSharedOctahedron(), r, r, r, 0.48);
+    } else if (effShape === 'core_sphere') {
+      this._buildCoreSphere(size);
+    } else if (effShape === 'hex_prism') {
+      this._buildFacetedCrystal(size, getSharedHexCylinder(), size * 0.46, height * 0.90, size * 0.46, 0.5);
+    } else if (effShape === 'cyber_pyramid') {
+      this._buildFacetedCrystal(size, getSharedCone(), size * 0.47, height * 1.15, size * 0.47, 0.45, Math.PI / 4);
+    } else if (effShape === 'star_dodecahedron') {
+      const r = size * 0.46;
+      this._buildFacetedCrystal(size, getSharedDodecahedron(), r, r, r, 0.45);
+    } else if (effShape === 'plasma_torus') {
+      const radius = size * 0.50;
+      const g = getSharedSculptedRing();
+      this.innerMesh = new THREE.Mesh(g.body, textureManager.getSculptedBodyMaterial(this.value, this.isBomb, this.isWildcard).clone());
+      this.innerMesh.scale.set(radius, radius, radius);
+      this.innerMesh.rotation.set(Math.PI / 2 + 0.14, 0.12, 0);
+      this.innerMesh.add(new THREE.Mesh(g.innerRim, textureManager.getSculptedNodeMaterial(this.value, this.isBomb, this.isWildcard).clone()));
+      this.group.add(this.innerMesh);
+      this.addBillboardLabel(size, { sculpted: true, scaleFactor: 0.56 });
+    } else if (effShape === 'prism_triangle') {
+      this._buildFacetedCrystal(size, getSharedTrianglePrism(), size * 0.45, height * 0.88, size * 0.45, 0.48);
+    } else if (effShape === 'stellar_icosahedron') {
+      const r = size * 0.46;
+      this._buildFacetedCrystal(size, getSharedIcosahedron(), r, r, r, 0.46);
+    } else if (effShape === 'chrono_capsule') {
+      this._buildChronoCapsule(size);
+    } else if (effShape === 'quantum_knot') {
+      this._buildQuantumKnot(size);
+    } else if (effShape === 'portal_nexus') {
+      this._buildPortalNexus(size);
+    } else {
+      this._buildCelestialShape(effShape, size);
+    }
+
     if (this.isBomb) {
-      const bombGeo = getSharedBombRing();
-      const bombMat = textureManager.getBombRingMaterial();
-      this.bombRing = new THREE.Mesh(bombGeo, bombMat);
+      this.bombRing = new THREE.Mesh(getSharedBombRing(), textureManager.getBombRingMaterial());
       this.bombRing.scale.set(size * 0.54, size * 0.54, size * 0.54);
       this.bombRing.rotation.x = Math.PI / 2;
       this.decorGroup.add(this.bombRing);
     }
 
-    // Contact Shadow Plane (4x4 mode): adds visual ground anchoring beneath tiles
     if (getBoardMode() === '4x4') {
-      const shadowGeo = getSharedContactShadowPlane(size);
-      const shadowMat = textureManager.getContactShadowMaterial();
-      this.contactShadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+      this.contactShadowMesh = new THREE.Mesh(getSharedContactShadowPlane(size), textureManager.getContactShadowMaterial());
       this.contactShadowMesh.rotation.x = -Math.PI / 2;
       this.contactShadowMesh.position.set(0, -height / 2 + 0.005, 0);
       this.contactShadowMesh.renderOrder = 1;
@@ -898,89 +486,8 @@ export class Tile3D {
     }
   }
 
-  buildPrestige1024Aura(size) {
-    const ringGeo = getSharedPrestigeRing1024(size);
-    const ringMat = new THREE.MeshStandardMaterial({
-      color: 0xf1f5f9,
-      metalness: 0.94,
-      roughness: 0.12,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.45
-    });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.x = Math.PI / 3;
-    ring.rotation.y = Math.PI / 6;
-    this.decorGroup.add(ring);
-    this.ring1 = ring;
-
-    const beadGeo = getSharedPrestigeDiamondBead(size);
-    const beadMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0x00f0ff,
-      emissiveIntensity: 0.85,
-      metalness: 0.96,
-      roughness: 0.06
-    });
-
-    for (let i = 0; i < 4; i++) {
-      const theta = (i * Math.PI) / 2;
-      const bx = Math.cos(theta) * size * 0.58;
-      const by = Math.sin(theta) * size * 0.58;
-      const bead = new THREE.Mesh(beadGeo, beadMat);
-      bead.position.set(bx, by, 0);
-      ring.add(bead);
-    }
-  }
-
-  buildPrestige2048Aura(size) {
-    // Ring 1 (Inner Imperial Gold Ring with Rubies)
-    const ring1Geo = getSharedPrestigeRing2048_1(size);
-    const goldMat1 = new THREE.MeshStandardMaterial({
-      color: 0xffd700,
-      metalness: 0.96,
-      roughness: 0.10,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.55
-    });
-    const r1 = new THREE.Mesh(ring1Geo, goldMat1);
-    r1.rotation.x = Math.PI / 3.2;
-    r1.rotation.y = Math.PI / 5;
-    this.decorGroup.add(r1);
-    this.ring1 = r1;
-
-    // 4 Imperial Ruby Beads on Ring 1
-    const rubyGeo = getSharedPrestigeRubyBead(size);
-    const rubyMat = new THREE.MeshStandardMaterial({
-      color: 0xef4444,
-      emissive: 0xdc2626,
-      emissiveIntensity: 0.90,
-      roughness: 0.15,
-      metalness: 0.35
-    });
-    for (let i = 0; i < 4; i++) {
-      const theta = (i * Math.PI) / 2;
-      const rx = Math.cos(theta) * size * 0.59;
-      const ry = Math.sin(theta) * size * 0.59;
-      const ruby = new THREE.Mesh(rubyGeo, rubyMat);
-      ruby.position.set(rx, ry, 0);
-      r1.add(ruby);
-    }
-
-    // Ring 2 (Outer Radiant Gold Gimbal Ring)
-    const ring2Geo = getSharedPrestigeRing2048_2(size);
-    const goldMat2 = new THREE.MeshStandardMaterial({
-      color: 0xfef08a,
-      metalness: 0.92,
-      roughness: 0.12,
-      emissive: 0xd97706,
-      emissiveIntensity: 0.45
-    });
-    const r2 = new THREE.Mesh(ring2Geo, goldMat2);
-    r2.rotation.x = -Math.PI / 3.5;
-    r2.rotation.z = Math.PI / 4;
-    this.decorGroup.add(r2);
-    this.ring2 = r2;
-  }
+  buildPrestige1024Aura(size) { return buildPrestige1024Aura.call(this, size); }
+  buildPrestige2048Aura(size) { return buildPrestige2048Aura.call(this, size); }
 
   addBillboardLabel(size, options = {}) {
     const is3D = getBoardMode() === '3x3x3';
@@ -1042,50 +549,46 @@ export class Tile3D {
     this.buildGeometry();
   }
 
+  _disposeOutline(key) {
+    const outline = this[key];
+    if (!outline) return;
+    this.group?.remove(outline);
+    outline.material?.dispose?.();
+    this[key] = null;
+  }
+
+  _clearAllOutlines() {
+    this._disposeOutline('selectionOutline');
+    this._disposeOutline('hoverOutline');
+    this._disposeOutline('heldOutline');
+  }
+
+  _createOutlineMesh(scaleFactor, color, opacity, linewidth = 1) {
+    const { size, height } = getTileDimensions();
+    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity, linewidth });
+    const outline = new THREE.LineSegments(getSharedUnitBoxEdges(), mat);
+    outline.scale.set(size * scaleFactor, height * scaleFactor, size * scaleFactor);
+    return outline;
+  }
+
   setSelected(isSelected, mode = 'swap') {
     this.isSelected = isSelected;
-
-    // Clean up hover outline if currently present
-    if (this.hoverOutline) {
-      this.group.remove(this.hoverOutline);
-      if (this.hoverOutline.geometry) this.hoverOutline.geometry.dispose();
-      if (this.hoverOutline.material) this.hoverOutline.material.dispose();
-      this.hoverOutline = null;
-    }
-
-    // Clean up previous selection outline
-    if (this.selectionOutline) {
-      this.group.remove(this.selectionOutline);
-      if (this.selectionOutline.geometry) this.selectionOutline.geometry.dispose();
-      if (this.selectionOutline.material) this.selectionOutline.material.dispose();
-      this.selectionOutline = null;
-    }
+    this._disposeOutline('hoverOutline');
+    this._disposeOutline('selectionOutline');
 
     const basePos = getGridPosition(this.layer, this.row, this.col);
 
     if (isSelected) {
-      const { size, height } = getTileDimensions();
-      const boxGeo = new THREE.BoxGeometry(size * 1.03, height * 1.03, size * 1.03);
-      const edgesGeo = new THREE.EdgesGeometry(boxGeo);
-      boxGeo.dispose();
       const lineColor = (mode === 'destroy') ? 0xff2a55 : 0x00f0ff;
-      const lineMat = new THREE.LineBasicMaterial({
-        color: lineColor,
-        transparent: true,
-        opacity: 0.98,
-        linewidth: 2
-      });
-      this.selectionOutline = new THREE.LineSegments(edgesGeo, lineMat);
+      this.selectionOutline = this._createOutlineMesh(1.03, lineColor, 0.98, 2);
       this.group.add(this.selectionOutline);
 
-      // Smoothly lift up by 0.32 units on Y-axis with subtle bounce
       gsap.to(this.group.position, {
         y: basePos.y + 0.32,
         duration: 0.22,
         ease: 'back.out(1.8)'
       });
     } else {
-      // Smoothly lower back down to base position
       gsap.to(this.group.position, {
         y: basePos.y,
         duration: 0.2,
@@ -1098,31 +601,12 @@ export class Tile3D {
     if (this.isHeld === isHeld) return;
     this.isHeld = isHeld;
 
-    if (this.heldOutline) {
-      this.group.remove(this.heldOutline);
-      if (this.heldOutline.geometry) this.heldOutline.geometry.dispose();
-      if (this.heldOutline.material) this.heldOutline.material.dispose();
-      this.heldOutline = null;
-    }
-    if (this.hoverOutline) {
-      this.group.remove(this.hoverOutline);
-      if (this.hoverOutline.geometry) this.hoverOutline.geometry.dispose();
-      if (this.hoverOutline.material) this.hoverOutline.material.dispose();
-      this.hoverOutline = null;
-    }
+    this._disposeOutline('heldOutline');
+    this._disposeOutline('hoverOutline');
 
     if (isHeld) {
-      const { size, height } = getTileDimensions();
-      const boxGeo = new THREE.BoxGeometry(size * 1.035, height * 1.035, size * 1.035);
-      const edgesGeo = new THREE.EdgesGeometry(boxGeo);
-      boxGeo.dispose();
-      const isGrandTile = this.value >= 2048;
-      const lineMat = new THREE.LineBasicMaterial({
-        color: isGrandTile ? 0xffaa00 : 0x00f0ff,
-        transparent: true,
-        opacity: 0.95
-      });
-      this.heldOutline = new THREE.LineSegments(edgesGeo, lineMat);
+      const color = this.value >= 2048 ? 0xffaa00 : 0x00f0ff;
+      this.heldOutline = this._createOutlineMesh(1.035, color, 0.95);
       this.group.add(this.heldOutline);
     }
   }
@@ -1136,16 +620,7 @@ export class Tile3D {
 
     if (isHovered) {
       if (!this.hoverOutline) {
-        const { size, height } = getTileDimensions();
-        const boxGeo = new THREE.BoxGeometry(size * 1.015, height * 1.015, size * 1.015);
-        const edgesGeo = new THREE.EdgesGeometry(boxGeo);
-        boxGeo.dispose();
-        const lineMat = new THREE.LineBasicMaterial({
-          color: 0x38bdf8,
-          transparent: true,
-          opacity: 0.8
-        });
-        this.hoverOutline = new THREE.LineSegments(edgesGeo, lineMat);
+        this.hoverOutline = this._createOutlineMesh(1.015, 0x38bdf8, 0.8);
         this.group.add(this.hoverOutline);
       }
 
@@ -1155,12 +630,7 @@ export class Tile3D {
         ease: 'power2.out'
       });
     } else {
-      if (this.hoverOutline) {
-        this.group.remove(this.hoverOutline);
-        if (this.hoverOutline.geometry) this.hoverOutline.geometry.dispose();
-        if (this.hoverOutline.material) this.hoverOutline.material.dispose();
-        this.hoverOutline = null;
-      }
+      this._disposeOutline('hoverOutline');
 
       gsap.to(this.group.position, {
         y: basePos.y,
@@ -1250,24 +720,7 @@ export class Tile3D {
     this.col = targetCol;
     const targetPos = getGridPosition(targetLayer, targetRow, targetCol);
 
-    if (this.selectionOutline) {
-      this.group.remove(this.selectionOutline);
-      if (this.selectionOutline.geometry) this.selectionOutline.geometry.dispose();
-      if (this.selectionOutline.material) this.selectionOutline.material.dispose();
-      this.selectionOutline = null;
-    }
-    if (this.hoverOutline) {
-      this.group.remove(this.hoverOutline);
-      if (this.hoverOutline.geometry) this.hoverOutline.geometry.dispose();
-      if (this.hoverOutline.material) this.hoverOutline.material.dispose();
-      this.hoverOutline = null;
-    }
-    if (this.heldOutline) {
-      this.group.remove(this.heldOutline);
-      if (this.heldOutline.geometry) this.heldOutline.geometry.dispose();
-      if (this.heldOutline.material) this.heldOutline.material.dispose();
-      this.heldOutline = null;
-    }
+    this._clearAllOutlines();
     this.isSelected = false;
     this.isHovered = false;
     this.isHeld = false;
@@ -1299,11 +752,6 @@ export class Tile3D {
         this.group.rotation.set(0, 0, 0);
       }
     });
-  }
-
-  triggerJellyImpact(dc = 0, dr = 0, dl = 0) {
-    // Lightweight, clean rest without dizzying oscillations
-    gsap.to(this.group.scale, { x: 1.0, y: 1.0, z: 1.0, duration: 0.04, ease: 'power1.out' });
   }
 
   upgradeTo(newValue) {
@@ -1458,6 +906,10 @@ export class Tile3D {
 
   dispose(immediate = false) {
     this._disposed = true;
+    if (this._disposeTimer) {
+      clearTimeout(this._disposeTimer);
+      this._disposeTimer = null;
+    }
     if (this.group) {
       gsap.killTweensOf(this.group);
       gsap.killTweensOf(this.group.position);
@@ -1465,29 +917,16 @@ export class Tile3D {
       gsap.killTweensOf(this.group.rotation);
     }
 
-    if (this.selectionOutline) {
-      this.group.remove(this.selectionOutline);
-      if (this.selectionOutline.geometry) this.selectionOutline.geometry.dispose();
-      if (this.selectionOutline.material) this.selectionOutline.material.dispose();
-      this.selectionOutline = null;
-    }
-    if (this.hoverOutline) {
-      this.group.remove(this.hoverOutline);
-      if (this.hoverOutline.geometry) this.hoverOutline.geometry.dispose();
-      if (this.hoverOutline.material) this.hoverOutline.material.dispose();
-      this.hoverOutline = null;
-    }
-    if (this.heldOutline) {
-      this.group.remove(this.heldOutline);
-      if (this.heldOutline.geometry) this.heldOutline.geometry.dispose();
-      if (this.heldOutline.material) this.heldOutline.material.dispose();
-      this.heldOutline = null;
-    }
+    this._clearAllOutlines();
     this.isSelected = false;
     this.isHovered = false;
     this.isHeld = false;
 
     const cleanup = () => {
+      if (this._disposeTimer) {
+        clearTimeout(this._disposeTimer);
+        this._disposeTimer = null;
+      }
       if (this.group) {
         this.group.visible = false;
         if (this.group.parent) {
@@ -1514,6 +953,6 @@ export class Tile3D {
       onComplete: cleanup,
       onInterrupt: cleanup
     });
-    setTimeout(cleanup, 160);
+    this._disposeTimer = setTimeout(cleanup, 160);
   }
 }

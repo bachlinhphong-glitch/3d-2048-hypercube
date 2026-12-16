@@ -6,10 +6,11 @@ Tựa game **3D 2048 & 3x3x3 Hypercube** hoàn chỉnh, chạy thuần WebGL v�
 
 ## 🌟 Tính Năng Nổi Bật
 
-### 1. Phép Bổ Trợ (Summoner Spells)
-- **💡 Gợi ý (Hint) [Phím H]:** Thuật toán Heuristic thông minh phân tích bàn cờ, dự đoán nước đi tối ưu nhất và thông báo cho người chơi.
+### 1. Phép Bổ Trợ (4 Summoner Spells)
 - **⏪ Đi lại (Undo) [Phím Z / U]:** Hoàn tác lại nước đi vừa rồi, khôi phục lại toàn bộ bàn cờ 3D và điểm số.
+- **💡 Gợi ý (Hint) [Phím H]:** Thuật toán Heuristic thông minh phân tích bàn cờ, dự đoán nước đi tối ưu nhất và thông báo cho người chơi.
 - **⚡ Đổi vị trí (Swap / Flash) [Phím X]:** Dịch chuyển hoán đổi vị trí giữa 2 ô bất kỳ trên bàn cờ bằng thao tác bấm chuột trực tiếp vào khối 3D!
+- **💣 Phá khối (Destroy) [Phím C]:** Xóa trực tiếp 1 khối bất kỳ trên bàn cờ để giải vây khi kẹt ô!
 - **⚡ Cơ chế Hồi Chiêu (Recharge):** Khởi đầu với 2 lượt cho mỗi kỹ năng (`2/2`). Mỗi khi người chơi gộp tạo ra một **ô kỷ lục mới** trong ván (8, 16, 32, 64, 128, 256, 512, 1024, 2048...), tất cả các kỹ năng lập tức được **+1 lượt hồi chiêu**!
 
 ### 2. Hai Chế Độ Bàn Cờ 3D
@@ -43,13 +44,13 @@ Tựa game **3D 2048 & 3x3x3 Hypercube** hoàn chỉnh, chạy thuần WebGL v�
 
 ### 5. Chiến Dịch Đấu Trùm (Boss Raid 4 Phase) & Time Rush
 - **4 Giai Đoạn Đấu Trùm:** Chạm trán Dark Singularity Core, Supernova Boss, Glitch Matrix và Omniverse God với thanh máu thời gian thực, chiêu thức đóng băng ô và hiệu ứng kết liễu 2048.
-- **Chế Độ Time Rush:** Đua giờ 30.0s đếm ngược, gỡ bom hẹn giờ và cộng dồn thời gian khi gộp khối liên hoàn.
+- **Chế Độ Time Rush:** Đua giờ khởi đầu 25.0s (tích lũy tối đa 30.0s), gỡ bom hẹn giờ và cộng dồn thời gian khi gộp khối liên hoàn.
 
 ### 6. Phòng Truyền Thống Cúp 3D & 7 Nhiệm Vụ Vinh Danh
 - Mở khóa 2 chiếc cúp 3D huyền thoại: **Cúp Bậc Thầy (UEFA C1 Tai Voi mạ vàng 24K)** và **Cúp Trảm Tướng (Thanh Katana Bất Tử Chém Hắc Ám)** với chế độ ngắm 360° PBR chân thực.
 
 ### 7. 14 Chủ Đề Giao Diện (Themes) & Bản Đồ Telemetry
-- Galaxy, Cyber Neon, Arctic Aurora, Sunset Synthwave, Studio Minimal, Gentle Light, Gentle Dark, Zen Clay, Modern Slate, Matrix Telemetry, Cat on Moon, Elmo on Fire, Patrick in Space và System Auto.
+- System Auto, Gentle Light, Gentle Dark, Galaxy, Sunset, Aurora, Cyber Neon, Studio, Obsidian (Classic), Telemetry HUD, Cat on Moon, Elmo on Fire, Patrick in Space và Tự tải ảnh lên (Custom).
 - **Telemetry HUD:** Đo FPS thực tế, Frame Time (ms), Draw Calls, Triangles, APM và Memory.
 
 ### 8. Chia Sẻ Đa Nền Tảng (Multi-App Social Share)
@@ -57,24 +58,21 @@ Tựa game **3D 2048 & 3x3x3 Hypercube** hoàn chỉnh, chạy thuần WebGL v�
 
 ---
 
-## 🚀 Hướng Dẫn Chạy Cục Bộ
+## 🚀 Hướng Dẫn Chạy Cục Bộ & Kiểm Thử
 
-### Cách 1: Sử dụng Python (Không cần cài đặt thư viện)
+Dự án chạy thuần **Native ES Modules + Import Map** (không cần bước build, thư viện nằm sẵn trong `./libs/`).
+
+### 1. Chạy local server bằng Python
 ```bash
 python server.py
 ```
 Mở trình duyệt tại: **`http://localhost:3000`**
 
-### Cách 2: Sử dụng Vite / Node.js
+### 2. Kiểm tra mã nguồn & Unit Test
 ```bash
-npm install
-npm run dev
+python tests/static_audit.py
 ```
-
-Để đóng gói sản phẩm tĩnh:
-```bash
-npm run build
-```
+Mở bộ unit test trực tiếp trên trình duyệt tại: **`http://localhost:3000/tests/test-runner.html`**
 
 ---
 

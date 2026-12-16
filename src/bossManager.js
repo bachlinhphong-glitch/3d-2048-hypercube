@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { getGridPosition } from './board.js';
 import { soundManager } from './sound.js';
 import { Boss3DController } from './boss3D.js';
+import { safeStorageGet, safeStorageSet } from './uiConfig.js';
 
 /**
  * ⚡ BossManager — 4-Phase Boss Raid Lifecycle & Challenge Engine
@@ -29,6 +30,9 @@ export class BossManager {
     this.clearTime = 0.0;
     this.isDefeated = false;
     this.isObliterating = false;
+    this._timers = new Set();
+    this._countUpRafs = new Set();
+    this._hudCache = {};
 
     // High-Fidelity 3D Boss System with 3 Phase Models & Shaders
     this.boss3D = new Boss3DController(this.scene, this.camera);
@@ -54,9 +58,16 @@ export class BossManager {
     this.victoryTimeEl = document.getElementById('boss-v-time');
     this.victoryDamageEl = document.getElementById('boss-v-damage');
     this.victoryScoreEl = document.getElementById('boss-v-score');
-    this.victoryContinueBtn = document.getElementById('boss-victory-btn-continue');
-    this.victoryShareBtn = document.getElementById('boss-victory-btn-share');
     this.victoryConfettiContainer = document.getElementById('boss-victory-confetti');
+  }
+
+  _trackTimeout(fn, ms) {
+    const id = setTimeout(() => {
+      this._timers.delete(id);
+      fn();
+    }, ms);
+    this._timers.add(id);
+    return id;
   }
 
   clearAllTweens() {
@@ -66,10 +77,14 @@ export class BossManager {
     }
     if (this.flashEl) gsap.killTweensOf(this.flashEl);
     if (this.cutinBannerEl) gsap.killTweensOf(this.cutinBannerEl);
-    if (this.clearDelayedCall) {
-      this.clearDelayedCall.kill();
-      this.clearDelayedCall = null;
+    if (this.cutinBannerTimer) {
+      clearTimeout(this.cutinBannerTimer);
+      this.cutinBannerTimer = null;
     }
+    this._timers.forEach((id) => clearTimeout(id));
+    this._timers.clear();
+    this._countUpRafs.forEach((id) => cancelAnimationFrame(id));
+    this._countUpRafs.clear();
     if (this.damageContainer) {
       this.damageContainer.innerHTML = '';
     }
@@ -101,13 +116,13 @@ export class BossManager {
     if (this.boss3D) {
       this.boss3D.setVisible(true);
       this.boss3D.setHpRatio(1.0);
-      this.boss3D.setPhase(1, false);
     }
     if (this.gameApp && this.gameApp.sceneManager) {
       this.gameApp.sceneManager.setBossCamera(true);
     }
 
-    this.applyPhaseVisuals(1);
+    this._hudCache = {};
+    this.applyPhaseVisuals(1, false);
     if (this.hudEl) this.hudEl.style.display = 'flex';
     this.updateHUD();
 
@@ -127,7 +142,7 @@ export class BossManager {
     this.isObliterating = false;
 
     if (this.gameApp && this.gameApp.gameLogic) {
-      this.gameApp.gameLogic.scoreMultiplier = 1.0;
+      this.gameApp.gameLogic.scoreMultiplier = this.gameApp.isOverdriveMode ? 1.5 : 1.0;
     }
 
     if (this.boss3D) {
@@ -140,10 +155,11 @@ export class BossManager {
     if (this.cutinBannerEl) this.cutinBannerEl.classList.remove('active');
   }
 
-  applyPhaseVisuals(phase) {
+  applyPhaseVisuals(phase, animate = true) {
     this.phase = phase;
+    this._hudCache = {};
     if (this.boss3D) {
-      this.boss3D.setPhase(phase, true);
+      this.boss3D.setPhase(phase, animate);
     }
     const hpMult = Math.pow(1.35, (this.loop || 1) - 1);
     const loopPrefix = (this.loop > 1) ? `L${this.loop} • ` : '';
@@ -175,32 +191,31 @@ export class BossManager {
     }
   }
 
-  showHUD() {
-    if (this.hud) {
-      this.hud.style.display = 'block';
-    }
-  }
-
-  hideHUD() {
-    if (this.hud) {
-      this.hud.style.display = 'none';
-    }
-  }
-
   updateHUD() {
     if (!this.hudEl) return;
     const pct = Math.max(0, Math.min(100, (this.hp / this.maxHp) * 100));
-    if (this.hpFillEl) {
-      this.hpFillEl.style.width = `${pct}%`;
+    const pctRounded = Math.round(pct * 10) / 10;
+    const hpCeil = Math.ceil(this.hp);
+    const clampedTimer = Math.max(0, this.timer);
+    const totalSecs = Math.floor(clampedTimer);
+    const isDanger = this.timer <= 15;
+
+    if (this.hpFillEl && this._hudCache.pct !== pctRounded) {
+      this._hudCache.pct = pctRounded;
+      this.hpFillEl.style.width = `${pctRounded}%`;
     }
-    if (this.hpTextEl) {
-      this.hpTextEl.textContent = `${Math.ceil(this.hp)} / ${this.maxHp} HP`;
+    if (this.hpTextEl && (this._hudCache.hp !== hpCeil || this._hudCache.maxHp !== this.maxHp)) {
+      this._hudCache.hp = hpCeil;
+      this._hudCache.maxHp = this.maxHp;
+      this.hpTextEl.textContent = `${hpCeil} / ${this.maxHp} HP`;
     }
-    if (this.timerEl) {
-      const mins = Math.floor(Math.max(0, this.timer) / 60);
-      const secs = Math.floor(Math.max(0, this.timer) % 60);
+    if (this.timerEl && (this._hudCache.secs !== totalSecs || this._hudCache.danger !== isDanger)) {
+      this._hudCache.secs = totalSecs;
+      this._hudCache.danger = isDanger;
+      const mins = Math.floor(totalSecs / 60);
+      const secs = totalSecs % 60;
       this.timerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-      this.timerEl.classList.toggle('danger', this.timer <= 15);
+      this.timerEl.classList.toggle('danger', isDanger);
     }
   }
 
@@ -211,36 +226,37 @@ export class BossManager {
       return; // Auto-pause boss countdown while any dialog/modal is open
     }
 
-    this.clearTime += delta;
-    this.timer -= delta;
-    this.updateHUD();
+    if (!this.isDefeated) {
+      this.clearTime += delta;
+      this.timer -= delta;
+      this.updateHUD();
 
-    if (this.timer <= 0 && !this.isDefeated) {
-      // Emergency Spell-to-Time Bonus
-      const remainingSpells = this.gameApp.gameLogic.getRemainingSpellCount();
-      if (remainingSpells > 0 && this.hp > 0) {
-        const bonusSeconds = remainingSpells * 15;
-        this.timer += bonusSeconds;
-        this.gameApp.gameLogic.consumeAllSpellsForBonus();
-        this.gameApp.updateSpellUI();
+      if (this.timer <= 0) {
+        // Emergency Spell-to-Time Bonus
+        const remainingSpells = this.gameApp.gameLogic.getRemainingSpellCount();
+        if (remainingSpells > 0 && this.hp > 0) {
+          const bonusSeconds = remainingSpells * 15;
+          this.timer += bonusSeconds;
+          this.gameApp.gameLogic.consumeAllSpellsForBonus();
+          this.gameApp.updateSpellUI();
 
-        soundManager.playSpellRecharge();
-        this.emitExpandingRingWave(0x38bdf8);
-        const emTitle = t('boss_emergency_banner_title') || '⚡ GIAO THỨC CỨU NGUY!';
-        const emSub = (t('boss_emergency_banner_sub') || '+{secs}s THỜI GIAN (Quy đổi {count} lượt phép)')
-          .replace('{secs}', bonusSeconds)
-          .replace('{count}', remainingSpells);
-        const emToast = (t('boss_emergency_toast') || '⚡ CỨU NGUY BOSS: Quy đổi {count} lượt phép thành +{secs}s chiến đấu!')
-          .replace('{count}', remainingSpells)
-          .replace('{secs}', bonusSeconds);
-        this.triggerBanner(emTitle, emSub);
-        this.gameApp.showSpellToast(emToast, true);
-        this.updateHUD();
-        return;
+          soundManager.playSpellRecharge();
+          this.emitExpandingRingWave(0x38bdf8);
+          const emTitle = t('boss_emergency_banner_title') || '⚡ GIAO THỨC CỨU NGUY!';
+          const emSub = (t('boss_emergency_banner_sub') || '+{secs}s THỜI GIAN (Quy đổi {count} lượt phép)')
+            .replace('{secs}', bonusSeconds)
+            .replace('{count}', remainingSpells);
+          const emToast = (t('boss_emergency_toast') || '⚡ CỨU NGUY BOSS: Quy đổi {count} lượt phép thành +{secs}s chiến đấu!')
+            .replace('{count}', remainingSpells)
+            .replace('{secs}', bonusSeconds);
+          this.triggerBanner(emTitle, emSub);
+          this.gameApp.showSpellToast(emToast, true);
+          this.updateHUD();
+        } else {
+          this.onTimeout();
+          return;
+        }
       }
-
-      this.onTimeout();
-      return;
     }
 
     if (this.boss3D) {
@@ -444,13 +460,8 @@ export class BossManager {
     }
 
     // 2. Victory Fanfare Sound + Sub-bass Boom + Shimmering Crystal Bells
-    if (soundManager.playBossDefeatedFanfare) {
-      soundManager.playBossDefeatedFanfare();
-    } else {
-      soundManager.playBossObliteration();
-    }
+    soundManager.playBossDefeatedFanfare();
 
-    soundManager.triggerHaptic('win');
     if (!reduceMotion && this.gameApp && this.gameApp.particleSystem) {
       this.gameApp.particleSystem.screenShake(this.camera, 0.4);
     }
@@ -481,19 +492,9 @@ export class BossManager {
     }
   }
 
-  execute2048Finale() {
-    this.executeGrandFinale();
-  }
-
   showAchievementUnlockToast() {
     const isAI = (this.usedAIBot || (this.gameApp && this.gameApp.aiBot && this.gameApp.aiBot.isRunning));
     if (isAI) return;
-    if (soundManager.playBossExecutionFanfare) {
-      soundManager.playBossExecutionFanfare();
-    }
-    if (soundManager.playTrophyUnlocked) {
-      soundManager.playTrophyUnlocked();
-    }
 
     const toast = document.createElement('div');
     toast.className = 'boss-achievement-toast';
@@ -512,7 +513,7 @@ export class BossManager {
       { y: 0, opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(2.2)' }
     );
 
-    setTimeout(() => {
+    this._trackTimeout(() => {
       gsap.to(toast, {
         y: -40,
         opacity: 0,
@@ -526,10 +527,11 @@ export class BossManager {
 
   spamCelebrationFireworks() {
     const totalBursts = 8;
+    const colors = [0xffd700, 0x00f0ff, 0xff2a6d, 0xa855f7, 0x10b981];
     for (let i = 0; i < totalBursts; i++) {
-      setTimeout(() => {
+      this._trackTimeout(() => {
+        if (!this.isActive && (!this.victoryModal || !this.victoryModal.classList.contains('active'))) return;
         if (soundManager.playFireworkBurst) soundManager.playFireworkBurst();
-        const colors = [0xffd700, 0x00f0ff, 0xff2a6d, 0xa855f7, 0x10b981];
         const col = colors[i % colors.length];
         const rx = (Math.random() - 0.5) * 5;
         const ry = 2.5 + Math.random() * 3.5;
@@ -542,104 +544,87 @@ export class BossManager {
     }
   }
 
+  _recordBossVictoryStats(isAI, currentSecs) {
+    let isNewBestTime = false;
+    const storedTime = safeStorageGet('3d2048_boss_best_time');
+    let bestTimeSecs = storedTime ? parseInt(storedTime, 10) : null;
+    const storedLoop = safeStorageGet('3d2048_boss_max_loop');
+    let maxLoop = storedLoop ? parseInt(storedLoop, 10) : 1;
+
+    if (!isAI) {
+      if (!bestTimeSecs || currentSecs < bestTimeSecs) {
+        bestTimeSecs = currentSecs;
+        safeStorageSet('3d2048_boss_best_time', String(currentSecs));
+        isNewBestTime = true;
+      }
+      maxLoop = Math.max(maxLoop, this.loop);
+      safeStorageSet('3d2048_boss_max_loop', String(maxLoop));
+      safeStorageSet('3d2048_boss_defeated', 'true');
+
+      const currentScore = this.gameApp.gameLogic.score;
+      const storedBossScore = parseInt(safeStorageGet('3d2048_boss_best_score', '0'), 10);
+      if (currentScore > storedBossScore) {
+        safeStorageSet('3d2048_boss_best_score', String(currentScore));
+      }
+      this.gameApp?.questManager?.recordBossDefeated();
+    }
+    return { isNewBestTime, bestTimeSecs, maxLoop };
+  }
+
+  _animateCountUp(el, target, suffix = '', duration = 1.1) {
+    if (!el) return;
+    const startTime = performance.now();
+    let rafId = null;
+    const tick = (now) => {
+      this._countUpRafs.delete(rafId);
+      const progress = Math.min(1, (now - startTime) / (duration * 1000));
+      const ease = 1 - Math.pow(1 - progress, 3);
+      el.textContent = `${Math.round(target * ease).toLocaleString()}${suffix}`;
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+        this._countUpRafs.add(rafId);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    this._countUpRafs.add(rafId);
+  }
+
+  _bindBossVictoryActions(closeVictory) {
+    const bind = (id, fn) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.onclick = (e) => { e.stopPropagation(); fn(); };
+    };
+    bind('boss-victory-btn-loop', () => { closeVictory(); this.nextLoop(); });
+    bind('boss-victory-btn-endless', () => { closeVictory(); this.enterEndlessMode(); });
+    bind('boss-victory-btn-restart', () => { closeVictory(); this.restartFreshGame(); });
+    bind('boss-victory-btn-view-trophy', () => { closeVictory(); this.gameApp.questManager?.openModal('boss'); });
+    bind('boss-victory-btn-share', () => { this.gameApp?.shareScore?.(); });
+  }
+
   showBossVictoryModal(clearTimeStr) {
     if (!this.victoryModal) {
       this.showStageClearModal(clearTimeStr);
       return;
     }
 
-    const isAI = (this.usedAIBot || (this.gameApp && this.gameApp.aiBot && this.gameApp.aiBot.isRunning));
-
+    const isAI = Boolean(this.usedAIBot || this.gameApp?.aiBot?.isRunning);
     const currentSecs = Math.round(this.clearTime);
-    let isNewBestTime = false;
-    let bestTimeSecs = null;
-    let maxLoop = 1;
-
-    if (!isAI) {
-      try {
-        const storedTime = localStorage.getItem('3d2048_boss_best_time');
-        if (storedTime) {
-          bestTimeSecs = parseInt(storedTime, 10);
-        }
-        if (!bestTimeSecs || currentSecs < bestTimeSecs) {
-          bestTimeSecs = currentSecs;
-          localStorage.setItem('3d2048_boss_best_time', String(currentSecs));
-          isNewBestTime = true;
-        }
-      } catch {}
-
-      // Track Max Loop reached
-      try {
-        const storedLoop = localStorage.getItem('3d2048_boss_max_loop');
-        if (storedLoop) {
-          maxLoop = Math.max(parseInt(storedLoop, 10), this.loop);
-        } else {
-          maxLoop = this.loop;
-        }
-        localStorage.setItem('3d2048_boss_max_loop', String(maxLoop));
-      } catch {}
-
-      // Track Boss Best Score
-      try {
-        localStorage.setItem('3d2048_boss_defeated', 'true');
-        const currentScore = this.gameApp.gameLogic.score;
-        const storedBossScore = parseInt(localStorage.getItem('3d2048_boss_best_score') || '0', 10);
-        if (currentScore > storedBossScore) {
-          localStorage.setItem('3d2048_boss_best_score', String(currentScore));
-        }
-      } catch {}
-
-      if (this.gameApp && this.gameApp.questManager) {
-        this.gameApp.questManager.recordBossDefeated();
-      }
-
-      if (soundManager.playTrophyUnlocked) {
-        soundManager.playTrophyUnlocked();
-      }
-    } else {
-      try {
-        const storedTime = localStorage.getItem('3d2048_boss_best_time');
-        if (storedTime) bestTimeSecs = parseInt(storedTime, 10);
-        const storedLoop = localStorage.getItem('3d2048_boss_max_loop');
-        if (storedLoop) maxLoop = parseInt(storedLoop, 10);
-      } catch {}
-    }
+    const { isNewBestTime, bestTimeSecs, maxLoop } = this._recordBossVictoryStats(isAI, currentSecs);
 
     this.spawnBossEmbers();
 
-    // Format best time string
     const bSecs = bestTimeSecs || currentSecs;
-    const bM = Math.floor(bSecs / 60);
-    const bS = bSecs % 60;
-    const bestTimeStr = `${bM > 0 ? bM + 'm ' : ''}${bS}s`;
+    const bestTimeStr = `${Math.floor(bSecs / 60) > 0 ? `${Math.floor(bSecs / 60)}m ` : ''}${bSecs % 60}s`;
+    const totalLoopDamage = Math.round(6096 * Math.pow(1.35, (this.loop || 1) - 1));
 
-    // Compute total loop damage
-    const hpMult = Math.pow(1.35, (this.loop || 1) - 1);
-    const totalLoopDamage = Math.round(6096 * hpMult);
-
-    // Animated count up for numbers
-    const animateCountUp = (el, target, suffix = '', duration = 1.1) => {
-      if (!el) return;
-      const startTime = performance.now();
-      const update = (now) => {
-        const progress = Math.min(1, (now - startTime) / (duration * 1000));
-        const ease = 1 - Math.pow(1 - progress, 3);
-        const val = Math.round(target * ease);
-        el.textContent = `${val.toLocaleString()}${suffix}`;
-        if (progress < 1) requestAnimationFrame(update);
-      };
-      requestAnimationFrame(update);
-    };
-
+    this._countUpRafs.forEach((id) => cancelAnimationFrame(id));
+    this._countUpRafs.clear();
     if (this.victoryTimeEl) this.victoryTimeEl.textContent = clearTimeStr;
-    if (this.victoryDamageEl) animateCountUp(this.victoryDamageEl, totalLoopDamage, ' HP');
-    if (this.victoryScoreEl) animateCountUp(this.victoryScoreEl, this.gameApp.gameLogic.score, '');
+    this._animateCountUp(this.victoryDamageEl, totalLoopDamage, ' HP');
+    this._animateCountUp(this.victoryScoreEl, this.gameApp.gameLogic.score, '');
 
-    // Records Bar
     const bestTimeEl = document.getElementById('boss-v-best-time');
-    if (bestTimeEl) {
-      bestTimeEl.textContent = isAI ? (bestTimeSecs ? `${bestTimeStr} (AI)` : '--:--') : bestTimeStr;
-    }
+    if (bestTimeEl) bestTimeEl.textContent = isAI ? (bestTimeSecs ? `${bestTimeStr} (AI)` : '--:--') : bestTimeStr;
 
     const newRecordBadge = document.getElementById('boss-v-new-record-badge');
     if (newRecordBadge) newRecordBadge.style.display = (!isAI && isNewBestTime) ? 'inline-flex' : 'none';
@@ -650,40 +635,32 @@ export class BossManager {
       loopLevelEl.textContent = isAI ? `${loopWord} ${this.loop} (AI)` : `${loopWord} ${this.loop} (Max: ${maxLoop})`;
     }
 
-    // Action button labels
     const nextLoop = (this.loop || 1) + 1;
     const loopBtnText = document.getElementById('boss-v-btn-loop-text');
     if (loopBtnText) {
-      const bonusPct = (nextLoop - 1) * 50;
-      loopBtnText.textContent = (t('boss_loop_btn_tmpl') || '⚔️ Khởi Động Vòng Lặp {next} (NG+ • +{bonus}% Điểm)')
+      loopBtnText.textContent = (t('boss_loop_btn_tmpl') || '⚔️ Vòng {next} (NG+ • +{bonus}% điểm)')
         .replace('{next}', nextLoop)
-        .replace('{bonus}', bonusPct);
+        .replace('{bonus}', (nextLoop - 1) * 50);
     }
 
     const headingEl = document.getElementById('boss-victory-heading');
     const aiPill = document.getElementById('boss-victory-ai-pill');
     const achContainer = this.victoryModal.querySelector('.boss-achievement-container');
+    if (aiPill) aiPill.style.display = isAI ? 'inline-flex' : 'none';
+    if (achContainer) achContainer.style.display = isAI ? 'none' : 'block';
 
-    if (isAI) {
-      if (aiPill) aiPill.style.display = 'inline-flex';
-      if (achContainer) achContainer.style.display = 'none'; // Compact mode saves space on phone
-      if (headingEl) {
-        headingEl.textContent = t('boss_victory_ai_title') || 'CHIẾN DỊCH HOÀN TẤT';
-      }
-    } else {
-      if (aiPill) aiPill.style.display = 'none';
-      if (achContainer) achContainer.style.display = 'block';
-      if (headingEl) {
-        headingEl.textContent = this.loop > 1
-          ? (t('boss_victory_loop_heading') || 'HOÀN THÀNH VÒNG LẶP {loop}!').replace('{loop}', this.loop)
+    if (headingEl) {
+      headingEl.textContent = isAI
+        ? (t('boss_victory_ai_title') || 'HOÀN TẤT CHIẾN DỊCH')
+        : this.loop > 1
+          ? (t('boss_victory_loop_heading') || 'XONG VÒNG {loop}!').replace('{loop}', this.loop)
           : (t('boss_victory_heading') || 'CHINH PHỤC BOSS 2048!');
-      }
-      const achTier = this.victoryModal.querySelector('.boss-achievement-tier');
-      const achName = this.victoryModal.querySelector('.boss-achievement-name');
-      const achDesc = this.victoryModal.querySelector('.boss-achievement-desc');
-      if (achTier && typeof t === 'function') achTier.textContent = t('boss_achieve_tier');
-      if (achName && typeof t === 'function') achName.textContent = t('boss_achieve_name');
-      if (achDesc && typeof t === 'function') achDesc.textContent = t('boss_achieve_desc');
+    }
+    if (!isAI) {
+      const setAch = (sel, key) => { const el = this.victoryModal.querySelector(sel); if (el) el.textContent = t(key); };
+      setAch('.boss-achievement-tier', 'boss_achieve_tier');
+      setAch('.boss-achievement-name', 'boss_achieve_name');
+      setAch('.boss-achievement-desc', 'boss_achieve_desc');
     }
 
     this.victoryModal.style.display = 'flex';
@@ -692,82 +669,14 @@ export class BossManager {
     this.victoryModal.classList.add('active');
 
     const closeVictory = () => {
+      this._countUpRafs.forEach((id) => cancelAnimationFrame(id));
+      this._countUpRafs.clear();
       this.victoryModal.classList.remove('active');
-      setTimeout(() => {
-        this.victoryModal.style.display = 'none';
+      this._trackTimeout(() => {
+        if (!this.victoryModal.classList.contains('active')) this.victoryModal.style.display = 'none';
       }, 350);
     };
-
-    const loopBtn = document.getElementById('boss-victory-btn-loop');
-    if (loopBtn) {
-      loopBtn.onclick = (e) => {
-        e.stopPropagation();
-        closeVictory();
-        this.nextLoop();
-      };
-    }
-
-    const endlessBtn = document.getElementById('boss-victory-btn-endless');
-    if (endlessBtn) {
-      endlessBtn.onclick = (e) => {
-        e.stopPropagation();
-        closeVictory();
-        this.enterEndlessMode();
-      };
-    }
-
-    const restartBtn = document.getElementById('boss-victory-btn-restart');
-    if (restartBtn) {
-      restartBtn.onclick = (e) => {
-        e.stopPropagation();
-        closeVictory();
-        this.restartFreshGame();
-      };
-    }
-
-    const fireworksBtn = document.getElementById('boss-victory-btn-fireworks');
-    if (fireworksBtn) {
-      fireworksBtn.onclick = (e) => {
-        e.stopPropagation();
-        this.spamCelebrationFireworks();
-      };
-    }
-
-    const viewTrophyBtn = document.getElementById('boss-victory-btn-view-trophy');
-    if (viewTrophyBtn) {
-      viewTrophyBtn.onclick = (e) => {
-        e.stopPropagation();
-        closeVictory();
-        if (this.gameApp.questManager) {
-          this.gameApp.questManager.openModal('boss');
-        }
-      };
-    }
-
-    const bossShareBtn = document.getElementById('boss-victory-btn-share');
-    if (bossShareBtn) {
-      bossShareBtn.onclick = (e) => {
-        e.stopPropagation();
-        if (this.gameApp && typeof this.gameApp.shareScore === 'function') {
-          this.gameApp.shareScore();
-        }
-      };
-    }
-
-    if (this.victoryContinueBtn) {
-      this.victoryContinueBtn.onclick = (e) => {
-        e.stopPropagation();
-        closeVictory();
-        this.nextLoop();
-      };
-    }
-
-    if (this.victoryShareBtn) {
-      this.victoryShareBtn.onclick = (e) => {
-        e.stopPropagation();
-        this.gameApp.shareScore();
-      };
-    }
+    this._bindBossVictoryActions(closeVictory);
   }
 
   nextLoop() {
@@ -899,7 +808,7 @@ export class BossManager {
     }, 1600);
   }
 
-  // Developer & Quick Test shortcut (Alt+B)
+  // Developer & Quick Test shortcut (?debug Alt+B)
   cyclePhaseForTest() {
     if (!this.isActive) {
       this.startRaid();
@@ -907,56 +816,33 @@ export class BossManager {
     }
     const nextP = this.boss3D.cyclePhaseForTest();
     if (nextP <= 4) {
-      this.phase = nextP;
-      this.maxHp = nextP === 1 ? 500 : (nextP === 2 ? 1500 : 2048);
+      this.applyPhaseVisuals(nextP, false);
       this.hp = this.maxHp;
       this.timer = 120.0;
       this.boss3D.setHpRatio(1.0);
       this.updateHUD();
-      if (this.phaseBadgeEl) {
-        const names = { 1: 'PHASE 1 • PLANET CORE', 2: 'PHASE 2 • SOLAR QUASAR', 3: 'PHASE 3 • SINGULARITY', 4: 'PHASE 4 • OMNIVERSE' };
-        this.phaseBadgeEl.textContent = names[nextP] || 'PHASE 1 • PLANET CORE';
-        this.phaseBadgeEl.className = `boss-phase-badge p${nextP}`;
-      }
     }
     return nextP;
   }
 
-  setupTestPhase3() {
-    if (!this.isActive) {
-      this.startRaid();
-    }
-    this.phase = 3;
-    this.applyPhaseVisuals(3);
-    this.hp = 2048;
-    this.timer = 120.0;
-    if (this.boss3D) {
-      this.boss3D.setPhase(3, true);
-      this.boss3D.setHpRatio(1.0);
-    }
-    this.updateHUD();
-
-    this.gameApp.cleanAllSceneTiles();
-    this.gameApp.tiles3D = this.gameApp.createEmptyTileGrid();
-    this.gameApp.gameLogic.reset();
-
-    // Spawn two 1024 tiles side by side
-    this.gameApp.spawnSpecificTile(0, 0, 0, 1024);
-    this.gameApp.spawnSpecificTile(0, 0, 1, 1024);
-
-    this.triggerBanner('SINGULARITY CORE — PHASE 3', 'Hợp nhất 2 khối [1024] thành [2048] để kích hoạt đòn kết liễu!');
-    this.gameApp.showSpellToast('Sẵn sàng: Hợp nhất [1024] thành [2048] để hủy diệt Điểm Kỳ Dị!');
-  }
-
   clearVFX() {
-    while (this.vfxGroup.children.length > 0) {
-      const obj = this.vfxGroup.children[0];
+    if (!this.vfxGroup) return;
+    this.vfxGroup.traverse((obj) => {
+      if (obj === this.vfxGroup) return;
+      gsap.killTweensOf(obj.scale);
+      gsap.killTweensOf(obj.position);
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {
-        if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
-        else obj.material.dispose();
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          gsap.killTweensOf(m);
+          m.dispose?.();
+        });
       }
-      this.vfxGroup.remove(obj);
+    });
+    while (this.vfxGroup.children.length > 0) {
+      this.vfxGroup.remove(this.vfxGroup.children[0]);
     }
   }
 }

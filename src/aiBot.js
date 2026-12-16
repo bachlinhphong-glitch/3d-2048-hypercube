@@ -5,6 +5,15 @@
  * Supports 4x4 Classic & 3x3x3 Hypercube Modes + Rush Mode Bomb Defusal
  */
 
+const DIRECTIONS_2D = ['up', 'left', 'down', 'right'];
+const DIRECTIONS_3D = ['up', 'left', 'down', 'right', 'layerDown', 'layerUp'];
+const WILDCARD_SENTINEL = -1;
+
+function safeFlatLogVal(val) {
+  if (val === WILDCARD_SENTINEL) return 4; // Treated as tier-16 strategic bridge without NaN
+  return val > 0 ? Math.log2(val) : 0;
+}
+
 export class AIBot {
   constructor(gameApp) {
     this.gameApp = gameApp;
@@ -161,28 +170,22 @@ export class AIBot {
   // ===========================================================================
 
   findBestMove2D(gameLogic) {
-    if (gameLogic.mode === '3x3x3') {
-      return this.findBestMove3D(gameLogic);
-    }
-    const directions = ['up', 'left', 'down', 'right'];
     const flatGrid = new Int32Array(16);
 
-    // Convert game logic grid to 16-element integer array
+    // Convert game logic grid to 16-element integer array (Wildcard mapped to WILDCARD_SENTINEL = -1)
     let emptyCount = 0;
-    let hasBomb = false;
-    let bombPos = -1;
-    let bombCountdown = 99;
+    let bombMask = 0;
+    let minBombCountdown = 99;
 
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
         const cell = gameLogic.grid[0][r][c];
         const idx = r * 4 + c;
         if (cell) {
-          flatGrid[idx] = cell.value;
+          flatGrid[idx] = (cell.isWildcard || cell.value === 0) ? WILDCARD_SENTINEL : cell.value;
           if (cell.isBomb) {
-            hasBomb = true;
-            bombPos = idx;
-            bombCountdown = cell.bombCountdown || 0;
+            bombMask |= (1 << idx);
+            minBombCountdown = Math.min(minBombCountdown, cell.bombCountdown || 0);
           }
         } else {
           flatGrid[idx] = 0;
@@ -197,16 +200,17 @@ export class AIBot {
     let bestDir = null;
     let bestScore = -Infinity;
 
-    for (const dir of directions) {
-      const sim = this.fastSimulate2D(flatGrid, dir, bombPos);
+    for (let d = 0; d < DIRECTIONS_2D.length; d++) {
+      const dir = DIRECTIONS_2D[d];
+      const sim = this.fastSimulate2D(flatGrid, dir, bombMask);
       if (!sim.moved) continue;
 
       // Bomb defusal priority bonus in Rush mode
       let movePriority = 0;
-      if (hasBomb) {
+      if (bombMask !== 0) {
         if (sim.mergesBomb) {
           movePriority += 1000000; // Urgent defusal!
-        } else if (bombCountdown <= 2) {
+        } else if (minBombCountdown <= 2) {
           movePriority -= 50000; // Danger of explosion
         }
       }
@@ -233,9 +237,8 @@ export class AIBot {
       let maxScore = -Infinity;
       let hasValidMove = false;
 
-      const directions = ['up', 'left', 'down', 'right'];
-      for (const dir of directions) {
-        const sim = this.fastSimulate2D(grid, dir);
+      for (let d = 0; d < DIRECTIONS_2D.length; d++) {
+        const sim = this.fastSimulate2D(grid, DIRECTIONS_2D[d], 0);
         if (!sim.moved) continue;
         hasValidMove = true;
         const score = this.expectimax2D(sim.grid, depth - 1, false) + (sim.scoreAdded * 2.0);
@@ -306,120 +309,46 @@ export class AIBot {
     return emptyIndices.slice(0, maxCount);
   }
 
-  fastSimulate2D(grid, direction, bombPos = -1) {
+  fastSimulate2D(grid, direction, bombMask = 0) {
     const out = new Int32Array(16);
     let moved = false;
     let scoreAdded = 0;
     let mergesBomb = false;
 
-    if (direction === 'left') {
-      for (let r = 0; r < 4; r++) {
-        const o = r * 4;
-        let target = 0;
-        let lastVal = 0;
-        let lastIdx = -1;
-        for (let c = 0; c < 4; c++) {
-          const idx = o + c;
-          const val = grid[idx];
-          if (!val) continue;
-          if (lastVal === val) {
-            out[o + target - 1] = val * 2;
-            scoreAdded += val * 2;
-            if (bombPos >= 0 && (lastIdx === bombPos || idx === bombPos)) {
-              mergesBomb = true;
-            }
-            lastVal = 0;
-            lastIdx = -1;
-            moved = true;
-          } else {
-            out[o + target] = val;
-            lastVal = val;
-            lastIdx = idx;
-            if (target !== c) moved = true;
-            target++;
-          }
-        }
-      }
-    } else if (direction === 'right') {
-      for (let r = 0; r < 4; r++) {
-        const o = r * 4;
-        let target = 3;
-        let lastVal = 0;
-        let lastIdx = -1;
-        for (let c = 3; c >= 0; c--) {
-          const idx = o + c;
-          const val = grid[idx];
-          if (!val) continue;
-          if (lastVal === val) {
-            out[o + target + 1] = val * 2;
-            scoreAdded += val * 2;
-            if (bombPos >= 0 && (lastIdx === bombPos || idx === bombPos)) {
-              mergesBomb = true;
-            }
-            lastVal = 0;
-            lastIdx = -1;
-            moved = true;
-          } else {
-            out[o + target] = val;
-            lastVal = val;
-            lastIdx = idx;
-            if (target !== c) moved = true;
-            target--;
-          }
-        }
-      }
-    } else if (direction === 'up') {
-      for (let c = 0; c < 4; c++) {
-        let target = 0;
-        let lastVal = 0;
-        let lastIdx = -1;
-        for (let r = 0; r < 4; r++) {
-          const idx = r * 4 + c;
-          const val = grid[idx];
-          if (!val) continue;
-          if (lastVal === val) {
-            out[(target - 1) * 4 + c] = val * 2;
-            scoreAdded += val * 2;
-            if (bombPos >= 0 && (lastIdx === bombPos || idx === bombPos)) {
-              mergesBomb = true;
-            }
-            lastVal = 0;
-            lastIdx = -1;
-            moved = true;
-          } else {
-            out[target * 4 + c] = val;
-            lastVal = val;
-            lastIdx = idx;
-            if (target !== r) moved = true;
-            target++;
-          }
-        }
-      }
-    } else if (direction === 'down') {
-      for (let c = 0; c < 4; c++) {
-        let target = 3;
-        let lastVal = 0;
-        let lastIdx = -1;
-        for (let r = 3; r >= 0; r--) {
-          const idx = r * 4 + c;
-          const val = grid[idx];
-          if (!val) continue;
-          if (lastVal === val) {
-            out[(target + 1) * 4 + c] = val * 2;
-            scoreAdded += val * 2;
-            if (bombPos >= 0 && (lastIdx === bombPos || idx === bombPos)) {
-              mergesBomb = true;
-            }
-            lastVal = 0;
-            lastIdx = -1;
-            moved = true;
-          } else {
-            out[target * 4 + c] = val;
-            lastVal = val;
-            lastIdx = idx;
-            if (target !== r) moved = true;
-            target--;
-          }
+    const LINE_PARAMS = {
+      left:  { start: 0,  outerStep: 4, innerStep: 1 },
+      right: { start: 3,  outerStep: 4, innerStep: -1 },
+      up:    { start: 0,  outerStep: 1, innerStep: 4 },
+      down:  { start: 12, outerStep: 1, innerStep: -4 }
+    };
+    const p = LINE_PARAMS[direction];
+    if (!p) return { moved: false, grid: out, scoreAdded: 0, mergesBomb: false };
+
+    for (let line = 0; line < 4; line++) {
+      const origin = p.start + line * p.outerStep;
+      let targetPos = 0;
+      let lastVal = 0;
+      let lastIdx = -1;
+      for (let step = 0; step < 4; step++) {
+        const idx = origin + step * p.innerStep;
+        const val = grid[idx];
+        if (!val) continue;
+        if (lastVal !== 0 && (lastVal === val || lastVal === WILDCARD_SENTINEL || val === WILDCARD_SENTINEL)) {
+          const merged = (lastVal === WILDCARD_SENTINEL && val === WILDCARD_SENTINEL)
+            ? 16
+            : (lastVal === WILDCARD_SENTINEL ? val * 2 : lastVal * 2);
+          out[origin + (targetPos - 1) * p.innerStep] = merged;
+          scoreAdded += merged;
+          if (bombMask && ((bombMask & (1 << lastIdx)) || (bombMask & (1 << idx)))) mergesBomb = true;
+          lastVal = 0;
+          lastIdx = -1;
+          moved = true;
+        } else {
+          out[origin + targetPos * p.innerStep] = val;
+          lastVal = val;
+          lastIdx = idx;
+          if (targetPos !== step) moved = true;
+          targetPos++;
         }
       }
     }
@@ -448,32 +377,37 @@ export class AIBot {
         continue;
       }
 
-      if (val > maxTile) {
-        maxTile = val;
+      const effVal = val === WILDCARD_SENTINEL ? 16 : val;
+      if (effVal > maxTile) {
+        maxTile = effVal;
         maxIndex = i;
       }
 
-      const logVal = Math.log2(val);
+      const logVal = safeFlatLogVal(val);
       for (let s = 0; s < this.snakeMatrices4x4.length; s++) {
         snakeScores[s] += this.snakeMatrices4x4[s][i] * logVal;
       }
 
       // Smoothness & Merge Potential (Right and Down neighbors)
-      const r = Math.floor(i / 4);
-      const c = i % 4;
+      const r = i >> 2;
+      const c = i & 3;
 
       if (c < 3) {
         const rightVal = grid[i + 1];
-        if (rightVal > 0) {
-          smoothness -= Math.abs(logVal - Math.log2(rightVal));
-          if (val === rightVal) mergeBonus += logVal * 32;
+        if (rightVal !== 0) {
+          smoothness -= Math.abs(logVal - safeFlatLogVal(rightVal));
+          if (val === rightVal || val === WILDCARD_SENTINEL || rightVal === WILDCARD_SENTINEL) {
+            mergeBonus += Math.max(logVal, safeFlatLogVal(rightVal)) * 32;
+          }
         }
       }
       if (r < 3) {
         const downVal = grid[i + 4];
-        if (downVal > 0) {
-          smoothness -= Math.abs(logVal - Math.log2(downVal));
-          if (val === downVal) mergeBonus += logVal * 32;
+        if (downVal !== 0) {
+          smoothness -= Math.abs(logVal - safeFlatLogVal(downVal));
+          if (val === downVal || val === WILDCARD_SENTINEL || downVal === WILDCARD_SENTINEL) {
+            mergeBonus += Math.max(logVal, safeFlatLogVal(downVal)) * 32;
+          }
         }
       }
     }
@@ -485,8 +419,8 @@ export class AIBot {
       let inc = 0, dec = 0;
       const o = r * 4;
       for (let c = 0; c < 3; c++) {
-        const v1 = grid[o + c] ? Math.log2(grid[o + c]) : 0;
-        const v2 = grid[o + c + 1] ? Math.log2(grid[o + c + 1]) : 0;
+        const v1 = safeFlatLogVal(grid[o + c]);
+        const v2 = safeFlatLogVal(grid[o + c + 1]);
         if (v1 > v2) dec += (v1 - v2);
         else inc += (v2 - v1);
       }
@@ -496,8 +430,8 @@ export class AIBot {
     for (let c = 0; c < 4; c++) {
       let inc = 0, dec = 0;
       for (let r = 0; r < 3; r++) {
-        const v1 = grid[r * 4 + c] ? Math.log2(grid[r * 4 + c]) : 0;
-        const v2 = grid[(r + 1) * 4 + c] ? Math.log2(grid[(r + 1) * 4 + c]) : 0;
+        const v1 = safeFlatLogVal(grid[r * 4 + c]);
+        const v2 = safeFlatLogVal(grid[(r + 1) * 4 + c]);
         if (v1 > v2) dec += (v1 - v2);
         else inc += (v2 - v1);
       }
@@ -506,13 +440,16 @@ export class AIBot {
 
     // 3. Corner Locking vs Center Trap
     let cornerBonus = 0;
-    const isCorner = (maxIndex === 0 || maxIndex === 3 || maxIndex === 12 || maxIndex === 15);
-    const isCenter = (maxIndex === 5 || maxIndex === 6 || maxIndex === 9 || maxIndex === 10);
+    if (maxTile > 0) {
+      const isCorner = (maxIndex === 0 || maxIndex === 3 || maxIndex === 12 || maxIndex === 15);
+      const isCenter = (maxIndex === 5 || maxIndex === 6 || maxIndex === 9 || maxIndex === 10);
+      const maxLog = Math.log2(maxTile);
 
-    if (isCorner) {
-      cornerBonus += Math.log2(maxTile) * 200;
-    } else if (isCenter) {
-      cornerBonus -= Math.log2(maxTile) * 350; // Severe penalty for getting largest tile trapped in center
+      if (isCorner) {
+        cornerBonus += maxLog * 200;
+      } else if (isCenter) {
+        cornerBonus -= maxLog * 350; // Severe penalty for getting largest tile trapped in center
+      }
     }
 
     // 4. Empty Space Value
@@ -537,14 +474,11 @@ export class AIBot {
   // ===========================================================================
 
   findBestMove3D(gameLogic) {
-    if (gameLogic.mode === '4x4') {
-      return this.findBestMove2D(gameLogic);
-    }
-    const directions = ['up', 'left', 'down', 'right', 'layerDown', 'layerUp'];
     let bestDir = null;
     let bestScore = -Infinity;
 
-    for (const dir of directions) {
+    for (let d = 0; d < DIRECTIONS_3D.length; d++) {
+      const dir = DIRECTIONS_3D[d];
       const sim = gameLogic.simulateMove(dir, null, false);
       if (!sim || !sim.moved) continue;
 
@@ -552,8 +486,8 @@ export class AIBot {
 
       // 2-ply lookahead for 3D
       let bestFollowUp = -Infinity;
-      for (const dir2 of directions) {
-        const sim2 = gameLogic.simulateMove(dir2, sim.grid, false);
+      for (let d2 = 0; d2 < DIRECTIONS_3D.length; d2++) {
+        const sim2 = gameLogic.simulateMove(DIRECTIONS_3D[d2], sim.grid, false);
         if (sim2 && sim2.moved) {
           const score2 = this.evaluateGrid3D(sim2.grid, sim2.scoreAdded);
           if (score2 > bestFollowUp) bestFollowUp = score2;
@@ -577,6 +511,7 @@ export class AIBot {
     const layers = 3;
     const rows = 3;
     const cols = 3;
+    const cellLog = (c) => (!c ? 0 : (c.isWildcard || c.value <= 0 ? 4 : Math.log2(c.value)));
 
     let emptyCount = 0;
     let maxVal = 0;
@@ -590,24 +525,24 @@ export class AIBot {
           if (!cell) {
             emptyCount++;
           } else {
-            const val = cell.value;
+            const val = (cell.isWildcard || cell.value <= 0) ? 16 : cell.value;
             if (val > maxVal) {
               maxVal = val;
               maxL = l;
               maxR = r;
               maxC = c;
             }
-            const logVal = Math.log2(val);
+            const logVal = cellLog(cell);
 
             // Smoothness along X, Y, Z
             if (c < cols - 1 && grid[l][r][c + 1]) {
-              smoothness -= Math.abs(logVal - Math.log2(grid[l][r][c + 1].value));
+              smoothness -= Math.abs(logVal - cellLog(grid[l][r][c + 1]));
             }
             if (r < rows - 1 && grid[l][r + 1][c]) {
-              smoothness -= Math.abs(logVal - Math.log2(grid[l][r + 1][c].value));
+              smoothness -= Math.abs(logVal - cellLog(grid[l][r + 1][c]));
             }
             if (l < layers - 1 && grid[l + 1][r][c]) {
-              smoothness -= Math.abs(logVal - Math.log2(grid[l + 1][r][c].value));
+              smoothness -= Math.abs(logVal - cellLog(grid[l + 1][r][c]));
             }
           }
         }
@@ -616,7 +551,7 @@ export class AIBot {
 
     // Corner bonus in 3D (8 outer corners of the 3x3x3 cube)
     let cornerBonus = 0;
-    if (maxL !== -1) {
+    if (maxL !== -1 && maxVal > 0) {
       const isCornerX = (maxC === 0 || maxC === cols - 1);
       const isCornerY = (maxR === 0 || maxR === rows - 1);
       const isCornerZ = (maxL === 0 || maxL === layers - 1);
@@ -631,8 +566,8 @@ export class AIBot {
       for (let r = 0; r < rows; r++) {
         let diffInc = 0, diffDec = 0;
         for (let c = 0; c < cols - 1; c++) {
-          const v1 = grid[l][r][c] ? Math.log2(grid[l][r][c].value) : 0;
-          const v2 = grid[l][r][c + 1] ? Math.log2(grid[l][r][c + 1].value) : 0;
+          const v1 = cellLog(grid[l][r][c]);
+          const v2 = cellLog(grid[l][r][c + 1]);
           if (v1 > v2) diffDec += (v1 - v2);
           else diffInc += (v2 - v1);
         }
@@ -641,8 +576,8 @@ export class AIBot {
       for (let c = 0; c < cols; c++) {
         let diffInc = 0, diffDec = 0;
         for (let r = 0; r < rows - 1; r++) {
-          const v1 = grid[l][r][c] ? Math.log2(grid[l][r][c].value) : 0;
-          const v2 = grid[l][r + 1][c] ? Math.log2(grid[l][r + 1][c].value) : 0;
+          const v1 = cellLog(grid[l][r][c]);
+          const v2 = cellLog(grid[l][r + 1][c]);
           if (v1 > v2) diffDec += (v1 - v2);
           else diffInc += (v2 - v1);
         }
@@ -655,22 +590,5 @@ export class AIBot {
            cornerBonus +
            monoPenalty +
            (scoreAdded * 3.0);
-  }
-
-  /**
-   * Backwards compatibility helper for external callers
-   */
-  evaluateGrid(grid, is3D, scoreAdded = 0) {
-    if (is3D) {
-      return this.evaluateGrid3D(grid, scoreAdded);
-    } else {
-      const flat = new Int32Array(16);
-      for (let r = 0; r < 4; r++) {
-        for (let c = 0; c < 4; c++) {
-          flat[r * 4 + c] = grid[0][r][c] ? grid[0][r][c].value : 0;
-        }
-      }
-      return this.evaluateFlat2D(flat);
-    }
   }
 }

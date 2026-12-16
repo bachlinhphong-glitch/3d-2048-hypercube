@@ -1,83 +1,9 @@
 import { t } from './i18n.js';
 import { TrophyModalViewer } from './trophy.js';
 
-export const QUEST_DEFS = [
-  {
-    id: 'q_reach_128',
-    icon: `<svg class="quest-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`,
-    titleKey: 'quest_1_title',
-    descKey: 'quest_1_desc',
-    target: 128,
-    unit: ''
-  },
-  {
-    id: 'q_all_modes',
-    icon: `<svg class="quest-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
-    titleKey: 'quest_2_title',
-    descKey: 'quest_2_desc',
-    target: 2,
-    unit: ''
-  },
-  {
-    id: 'q_rush_score',
-    icon: `<svg class="quest-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
-    titleKey: 'quest_3_title',
-    descKey: 'quest_3_desc',
-    target: 1000,
-    unit: 'pts'
-  },
-  {
-    id: 'q_boss_hit',
-    icon: `<svg class="quest-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M9.5 6.5L18 15"/></svg>`,
-    titleKey: 'quest_4_title',
-    descKey: 'quest_4_desc',
-    target: 300,
-    unit: 'DMG'
-  },
-  {
-    id: 'q_spells_master',
-    icon: `<svg class="quest-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9h2"/><path d="M20 9h2"/><path d="M17.8 11.8L19 13"/><path d="M15 9h0"/><path d="M17.8 6.2L19 5"/><path d="M3 21l9-9"/><path d="M12.2 6.2L11 5"/></svg>`,
-    titleKey: 'quest_5_title',
-    descKey: 'quest_5_desc',
-    target: 3,
-    unit: ''
-  },
-  {
-    id: 'q_combo_3',
-    icon: `<svg class="quest-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
-    titleKey: 'quest_6_title',
-    descKey: 'quest_6_desc',
-    target: 3,
-    unit: 'combo'
-  },
-  {
-    id: 'q_reach_2048',
-    icon: `<svg class="quest-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14v2H5z"/></svg>`,
-    titleKey: 'quest_7_title',
-    descKey: 'quest_7_desc',
-    target: 2048,
-    unit: ''
-  }
-];
-
-export const TILEPEDIA_CATALOG = [
-  { key: '2', label: '2', tierKey: 'tilepedia_tier_common', descKey: 'tilepedia_desc_2', bg: 'linear-gradient(135deg, #4d94ff, #2563eb)', color: '#ffffff' },
-  { key: '4', label: '4', tierKey: 'tilepedia_tier_common', descKey: 'tilepedia_desc_4', bg: 'linear-gradient(135deg, #00d4ff, #0284c7)', color: '#ffffff' },
-  { key: '8', label: '8', tierKey: 'tilepedia_tier_common', descKey: 'tilepedia_desc_8', bg: 'linear-gradient(135deg, #10b981, #059669)', color: '#ffffff' },
-  { key: '16', label: '16', tierKey: 'tilepedia_tier_common', descKey: 'tilepedia_desc_16', bg: 'linear-gradient(135deg, #f59e0b, #d97706)', color: '#ffffff' },
-  { key: '32', label: '32', tierKey: 'tilepedia_tier_rare', descKey: 'tilepedia_desc_32', bg: 'linear-gradient(135deg, #fb923c, #ea580c)', color: '#ffffff' },
-  { key: '64', label: '64', tierKey: 'tilepedia_tier_rare', descKey: 'tilepedia_desc_64', bg: 'linear-gradient(135deg, #f43f5e, #e11d48)', color: '#ffffff' },
-  { key: '128', label: '128', tierKey: 'tilepedia_tier_rare', descKey: 'tilepedia_desc_128', bg: 'linear-gradient(135deg, #e879f9, #c026d3)', color: '#ffffff' },
-  { key: '256', label: '256', tierKey: 'tilepedia_tier_epic', descKey: 'tilepedia_desc_256', bg: 'linear-gradient(135deg, #a78bfa, #7c3aed)', color: '#ffffff' },
-  { key: '512', label: '512', tierKey: 'tilepedia_tier_epic', descKey: 'tilepedia_desc_512', bg: 'linear-gradient(135deg, #818cf8, #4f46e5)', color: '#ffffff' },
-  { key: '1024', label: '1024', tierKey: 'tilepedia_tier_epic', descKey: 'tilepedia_desc_1024', bg: 'linear-gradient(135deg, #38bdf8, #0284c7)', color: '#ffffff' },
-  { key: '2048', label: '2048', tierKey: 'tilepedia_tier_mythic', descKey: 'tilepedia_desc_2048', bg: 'linear-gradient(135deg, #fbbf24, #b45309)', color: '#ffffff' },
-  { key: '4096', label: '4096', tierKey: 'tilepedia_tier_mythic', descKey: 'tilepedia_desc_4096', bg: 'linear-gradient(135deg, #c084fc, #9333ea)', color: '#ffffff' },
-  { key: '8192', label: '8192', tierKey: 'tilepedia_tier_mythic', descKey: 'tilepedia_desc_8192', bg: 'linear-gradient(135deg, #34d399, #059669)', color: '#ffffff' },
-  { key: '16384', label: '16384', tierKey: 'tilepedia_tier_mythic', descKey: 'tilepedia_desc_16384', bg: 'linear-gradient(135deg, #fb7185, #be123c)', color: '#ffffff' },
-  { key: 'wildcard', label: '★', tierKey: 'tilepedia_tier_special', descKey: 'tilepedia_desc_wildcard', bg: 'linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4)', color: '#ffffff' },
-  { key: 'bomb', label: '💣', tierKey: 'tilepedia_tier_special', descKey: 'tilepedia_desc_bomb', bg: 'linear-gradient(135deg, #dc2626, #7f1d1d)', color: '#ffffff' }
-];
+import { QUEST_DEFS, TILEPEDIA_CATALOG } from './questConfig.js';
+import { triggerConfetti, triggerSekiroEmbers } from './questEffects.js';
+export { QUEST_DEFS, TILEPEDIA_CATALOG };
 
 export class QuestManager {
   constructor(gameApp) {
@@ -87,6 +13,9 @@ export class QuestManager {
     this.trophyViewer = null;
     this.currentTab = 'c1'; // 'c1' | 'boss' | 'tilepedia'
     this.selectedTilepediaKey = '2';
+    this._celebrateTimers = [];
+    this._closeTimer = null;
+    this._trophyNeedsRebuild = false;
 
     // Internal state
     this.state = this.loadState();
@@ -116,8 +45,7 @@ export class QuestManager {
       q_spells_master: { completed: false, current: 0, spells: [] },
       q_combo_3: { completed: false, current: 0 },
       q_reach_2048: { completed: false, current: 0 },
-      trophy_unlocked: false,
-      trophy_claimed: false
+      trophy_unlocked: false
     };
 
     const state = (saved && typeof saved === 'object') ? { ...defaultState, ...saved } : defaultState;
@@ -213,8 +141,8 @@ export class QuestManager {
       overdriveBtn.addEventListener('click', () => {
         if (!this.isOverdriveUnlocked()) return;
         this.closeModal();
-        if (window.gameApp && window.gameApp.startOverdriveMode) {
-          window.gameApp.startOverdriveMode();
+        if (this.game && this.game.startOverdriveMode) {
+          this.game.startOverdriveMode();
         }
       });
     }
@@ -222,7 +150,7 @@ export class QuestManager {
     // Dynamic Language Synchronization Listener
     window.addEventListener('languageChanged', () => {
       this.renderQuestList();
-      this.renderTilepedia();
+      this.renderTilepedia({ updateViewer: false });
       this.updateStatusPill();
       this.updateBossStatsTexts();
       this.updateOverdriveButton();
@@ -231,7 +159,12 @@ export class QuestManager {
         celebrateLabel.textContent = this.currentTab === 'boss' ? (t('trophy_celebrate_boss_btn') || 'Khai hỏa Hỏa Lực Hư Không') : (t('trophy_celebrate_btn') || 'Bắn Pháo Hoa Ăn Mừng');
       }
       if (this.trophyViewer) {
-        this.trophyViewer.rebuildTrophyMesh();
+        if (this.modal?.classList.contains('active')) {
+          this.trophyViewer.rebuildTrophyMesh();
+          this._trophyNeedsRebuild = false;
+        } else {
+          this._trophyNeedsRebuild = true;
+        }
       }
     });
   }
@@ -280,7 +213,13 @@ export class QuestManager {
       // Update boss status details
       this.updateBossStatsTexts();
 
-      const bestTimeSecs = localStorage.getItem('3d2048_boss_best_time');
+      let bestTimeSecs = null;
+      let maxLoop = '1';
+      try {
+        bestTimeSecs = localStorage.getItem('3d2048_boss_best_time');
+        maxLoop = localStorage.getItem('3d2048_boss_max_loop') || '1';
+      } catch {}
+
       const bestTimeEl = document.getElementById('boss-t-best-time');
       if (bestTimeEl) {
         if (bestTimeSecs) {
@@ -293,13 +232,12 @@ export class QuestManager {
         }
       }
 
-      const maxLoop = localStorage.getItem('3d2048_boss_max_loop') || '1';
       const maxLoopEl = document.getElementById('boss-t-max-loop');
       if (maxLoopEl) {
         maxLoopEl.textContent = `Loop ${maxLoop}`;
       }
     } else if (tab === 'tilepedia') {
-      this.renderTilepedia();
+      this.renderTilepedia({ updateViewer: false });
     } else {
       if (celebrateLabel) celebrateLabel.textContent = t('trophy_celebrate_btn') || 'Bắn Pháo Hoa Ăn Mừng';
     }
@@ -392,9 +330,8 @@ export class QuestManager {
     return { discovered, total: TILEPEDIA_CATALOG.length };
   }
 
-  renderTilepedia() {
+  renderTilepedia({ updateViewer = true } = {}) {
     const grid = document.getElementById('tilepedia-grid');
-    const detail = document.getElementById('tilepedia-detail-card');
     const fill = document.getElementById('tilepedia-progress-fill');
     const text = document.getElementById('tilepedia-progress-text');
     if (!grid) return;
@@ -422,44 +359,59 @@ export class QuestManager {
       `;
 
       btn.addEventListener('click', () => {
+        if (this.selectedTilepediaKey === entry.key) return;
         this.selectedTilepediaKey = entry.key;
-        this.renderTilepedia();
+        this._syncSelectedTilepedia(grid);
       });
       grid.appendChild(btn);
     });
 
-    if (detail) {
-      const activeEntry = TILEPEDIA_CATALOG.find(e => e.key === this.selectedTilepediaKey) || TILEPEDIA_CATALOG[0];
-      const count = this.tilepedia.counts[activeEntry.key] || 0;
-      const unlocked = count > 0;
-      const tierText = t(activeEntry.tierKey) || '';
-      const countText = unlocked
-        ? (t('tilepedia_merges_count') || 'Số lần tạo / gộp: ×{count}').replace('{count}', count.toLocaleString())
-        : '';
-      const blockTitle = unlocked
-        ? (t('tilepedia_block_name') || 'Khối {label}').replace('{label}', activeEntry.label)
-        : (t('tilepedia_locked_title') || 'Khối Bí Ẩn');
+    this._renderTilepediaDetail({ updateViewer });
+  }
 
-      detail.dataset.tier = unlocked ? activeEntry.tierKey : 'locked';
-      detail.innerHTML = `
-        <div class="tilepedia-detail-swatch" style="${unlocked ? `background: ${activeEntry.bg}; color: ${activeEntry.color};` : ''}">
-          ${unlocked ? activeEntry.label : '???'}
-        </div>
-        <div class="tilepedia-detail-info">
-          <div class="tilepedia-detail-top">
-            <span class="tilepedia-detail-name">${blockTitle}</span>
-            <span class="tilepedia-detail-tier">${unlocked ? tierText : '🔒'}</span>
-          </div>
-          <p class="tilepedia-detail-desc">${unlocked ? (t(activeEntry.descKey) || '') : (t('tilepedia_locked_hint') || '')}</p>
-          ${countText ? `<div class="tilepedia-detail-count">${countText}</div>` : ''}
-        </div>
-      `;
+  _syncSelectedTilepedia(grid) {
+    if (grid) {
+      grid.querySelectorAll('.tilepedia-item').forEach((btn) => {
+        btn.classList.toggle('selected', btn.dataset.key === this.selectedTilepediaKey);
+      });
+    }
+    this._renderTilepediaDetail({ updateViewer: true });
+  }
 
-      if (this.currentTab === 'tilepedia') {
-        this.updateStatusPill();
-        if (this.trophyViewer) {
-          this.trophyViewer.setTileExhibit(activeEntry.key, unlocked);
-        }
+  _renderTilepediaDetail({ updateViewer = true } = {}) {
+    const detail = document.getElementById('tilepedia-detail-card');
+    if (!detail) return;
+
+    const activeEntry = TILEPEDIA_CATALOG.find(e => e.key === this.selectedTilepediaKey) || TILEPEDIA_CATALOG[0];
+    const count = this.tilepedia.counts[activeEntry.key] || 0;
+    const unlocked = count > 0;
+    const tierText = t(activeEntry.tierKey) || '';
+    const countText = unlocked
+      ? (t('tilepedia_merges_count') || 'Số lần tạo / gộp: ×{count}').replace('{count}', count.toLocaleString())
+      : '';
+    const blockTitle = unlocked
+      ? (t('tilepedia_block_name') || 'Khối {label}').replace('{label}', activeEntry.label)
+      : (t('tilepedia_locked_title') || 'Khối Bí Ẩn');
+
+    detail.dataset.tier = unlocked ? activeEntry.tierKey : 'locked';
+    detail.innerHTML = `
+      <div class="tilepedia-detail-swatch" style="${unlocked ? `background: ${activeEntry.bg}; color: ${activeEntry.color};` : ''}">
+        ${unlocked ? activeEntry.label : '???'}
+      </div>
+      <div class="tilepedia-detail-info">
+        <div class="tilepedia-detail-top">
+          <span class="tilepedia-detail-name">${blockTitle}</span>
+          <span class="tilepedia-detail-tier">${unlocked ? tierText : '🔒'}</span>
+        </div>
+        <p class="tilepedia-detail-desc">${unlocked ? (t(activeEntry.descKey) || '') : (t('tilepedia_locked_hint') || '')}</p>
+        ${countText ? `<div class="tilepedia-detail-count">${countText}</div>` : ''}
+      </div>
+    `;
+
+    if (this.currentTab === 'tilepedia') {
+      this.updateStatusPill();
+      if (updateViewer && this.trophyViewer) {
+        this.trophyViewer.setTileExhibit(activeEntry.key, unlocked);
       }
     }
   }
@@ -506,7 +458,7 @@ export class QuestManager {
 
   isOverdriveUnlocked() {
     const c1Unlocked = this.isAllCompleted() || (this.state && !!this.state.trophy_unlocked);
-    const bossUnlocked = this.isBossDefeated() || (this.state && !!this.state.boss_trophy_unlocked);
+    const bossUnlocked = this.isBossDefeated();
     return c1Unlocked || bossUnlocked;
   }
 
@@ -594,51 +546,66 @@ export class QuestManager {
 
   recordMoveMergesAndTiles(mergesCount, maxTile) {
     if (this.isAIRunning()) return;
+    let changed = false;
+
     if (mergesCount >= 3) {
       const qCombo = this.state.q_combo_3;
-      if (mergesCount > qCombo.current) qCombo.current = mergesCount;
+      if (mergesCount > qCombo.current) {
+        qCombo.current = mergesCount;
+        changed = true;
+      }
       if (!qCombo.completed) {
         this.markCompleted('q_combo_3');
+        changed = false; // markCompleted already calls saveState()
       }
     }
 
     if (maxTile >= 128) {
       const q128 = this.state.q_reach_128;
-      if (maxTile > q128.current) q128.current = maxTile;
+      if (maxTile > q128.current) {
+        q128.current = maxTile;
+        changed = true;
+      }
       if (!q128.completed) {
         this.markCompleted('q_reach_128');
+        changed = false;
       }
     }
 
     if (maxTile >= 2048) {
       const q2048 = this.state.q_reach_2048;
-      if (maxTile > q2048.current) q2048.current = maxTile;
+      if (maxTile > q2048.current) {
+        q2048.current = maxTile;
+        changed = true;
+      }
       if (!q2048.completed) {
         this.markCompleted('q_reach_2048');
+        changed = false;
       }
     }
 
-    this.saveState();
+    if (changed) this.saveState();
   }
 
   recordRushScore(score) {
     if (this.isAIRunning()) return;
     const q = this.state.q_rush_score;
+    const prev = q.current;
     if (score > q.current) q.current = score;
     if (q.current >= 1000 && !q.completed) {
       this.markCompleted('q_rush_score');
-    } else {
+    } else if (q.current !== prev) {
       this.saveState();
     }
   }
 
   recordBossDamage(damage) {
-    if (this.isAIRunning()) return;
+    if (this.isAIRunning() || !damage) return;
     const q = this.state.q_boss_hit;
     q.current = (q.current || 0) + damage;
     if (q.current >= 300 && !q.completed) {
       this.markCompleted('q_boss_hit');
-    } else {
+    } else if (!q.completed) {
       this.saveState();
     }
   }
@@ -760,10 +727,6 @@ export class QuestManager {
     this.openModal('c1');
   }
 
-  renderQuestsList() {
-    return this.renderQuestList();
-  }
-
   renderQuestList() {
     const listContainer = document.getElementById('trophy-quests-list');
     if (!listContainer) return;
@@ -814,6 +777,10 @@ export class QuestManager {
 
   openModal(tab = 'c1') {
     if (!this.modal) return;
+    if (this._closeTimer) {
+      clearTimeout(this._closeTimer);
+      this._closeTimer = null;
+    }
 
     this.modal.classList.add('active');
     this.modal.style.display = 'flex';
@@ -829,11 +796,11 @@ export class QuestManager {
     this.renderQuestList();
     this.updateOverdriveButton();
 
-    // Initialize or refresh 3D Trophy Viewer
+    // Initialize or refresh 3D Trophy Viewer without redundant initial mesh build before switchTab
     const viewport = document.getElementById('trophy-3d-viewport');
     if (viewport) {
       if (!this.trophyViewer) {
-        this.trophyViewer = new TrophyModalViewer(viewport);
+        this.trophyViewer = new TrophyModalViewer(viewport, { skipInitialBuild: true });
       } else {
         this.trophyViewer.resume();
       }
@@ -842,161 +809,27 @@ export class QuestManager {
       }, 50);
     }
 
+    this._trophyNeedsRebuild = false;
     this.switchTab(tab);
   }
 
   closeModal() {
+    this._celebrateTimers.forEach((id) => clearTimeout(id));
+    this._celebrateTimers = [];
     if (this.trophyViewer) {
       this.trophyViewer.pause();
     }
     if (!this.modal) return;
     this.modal.classList.remove('active');
-    setTimeout(() => {
-      this.modal.style.display = 'none';
+    if (this._closeTimer) clearTimeout(this._closeTimer);
+    this._closeTimer = setTimeout(() => {
+      this._closeTimer = null;
+      if (this.modal && !this.modal.classList.contains('active')) {
+        this.modal.style.display = 'none';
+      }
     }, 240);
   }
 
-  triggerConfetti() {
-    const container = document.getElementById('trophy-confetti-container');
-    if (!container) return;
-
-    const colors = [
-      '#ffd700', '#f59e0b', '#fbbf24', // Luxury Gold
-      '#00f0ff', '#38bdf8', '#0ea5e9', // Cyber Cyan
-      '#ff4d6d', '#f43f5e', '#ec4899', // Vivid Rose & Pink
-      '#10b981', '#34d399',             // Emerald
-      '#a855f7', '#c084fc',             // Electric Purple
-      '#ffffff', '#f8fafc'              // Pure White & Silver
-    ];
-
-    const shapes = ['rect', 'star', 'circle', 'ribbon'];
-    const swayactions = ['confetti-sway-1', 'confetti-sway-2', 'confetti-sway-3'];
-
-    const spawnWave = (count, options = {}) => {
-      // Soft cap on total pieces in DOM to guarantee >60 FPS during heavy spam
-      while (container.childElementCount > 650) {
-        container.firstElementChild.remove();
-      }
-
-      const fragment = document.createDocumentFragment();
-      for (let i = 0; i < count; i++) {
-        const piece = document.createElement('div');
-        const shape = options.shape || shapes[Math.floor(Math.random() * shapes.length)];
-        const sway = swayactions[Math.floor(Math.random() * swayactions.length)];
-
-        let cls = 'confetti-piece';
-        if (options.cannon === 'left') {
-          cls += ' cannon-left';
-          const angle = 0.55 + (Math.random() - 0.5) * 0.45; // ~20 to 50 degrees
-          const power = 340 + Math.random() * 320;
-          const tx = Math.cos(angle) * power;
-          const ty = -Math.sin(angle) * power * 1.35;
-          piece.style.setProperty('--tx', `${Math.round(tx)}px`);
-          piece.style.setProperty('--ty', `${Math.round(ty)}px`);
-          piece.style.setProperty('--drift', `${Math.round(40 + Math.random() * 90)}px`);
-          piece.style.setProperty('--rot', `${Math.round(Math.random() * 720 - 360)}deg`);
-        } else if (options.cannon === 'right') {
-          cls += ' cannon-right';
-          const angle = 0.55 + (Math.random() - 0.5) * 0.45;
-          const power = 340 + Math.random() * 320;
-          const tx = -Math.cos(angle) * power;
-          const ty = -Math.sin(angle) * power * 1.35;
-          piece.style.setProperty('--tx', `${Math.round(tx)}px`);
-          piece.style.setProperty('--ty', `${Math.round(ty)}px`);
-          piece.style.setProperty('--drift', `${Math.round(-(40 + Math.random() * 90))}px`);
-          piece.style.setProperty('--rot', `${Math.round(Math.random() * 720 - 360)}deg`);
-        } else {
-          cls += ` ${sway}`;
-          if (shape === 'star') cls += ' confetti-star';
-          else if (shape === 'circle') cls += ' confetti-circle';
-          else if (shape === 'ribbon') cls += ' confetti-ribbon';
-          piece.style.left = `${Math.random() * 100}%`;
-          piece.style.top = `${-20 - Math.random() * 75}px`;
-        }
-
-        piece.className = cls;
-        const color = colors[Math.floor(Math.random() * colors.length)];
-        piece.style.backgroundColor = color;
-        piece.style.color = color;
-
-        const dur = (options.cannon ? (1.6 + Math.random() * 1.2) : (2.2 + Math.random() * 1.8));
-        piece.style.animationDuration = `${dur}s`;
-        piece.style.animationDelay = `${Math.random() * 0.15}s`;
-
-        if (!options.cannon && shape === 'rect') {
-          const w = 8 + Math.random() * 6;
-          const h = 12 + Math.random() * 8;
-          piece.style.width = `${w}px`;
-          piece.style.height = `${h}px`;
-        }
-
-        // Each piece safely removes itself when done without touching active particles
-        piece.addEventListener('animationend', () => piece.remove(), { once: true });
-        fragment.appendChild(piece);
-      }
-      container.appendChild(fragment);
-    };
-
-    // Continuous Multi-Wave Cascade (Spawn 6 waves per click)
-    // Wave 0: Instant double cannon explosive blast + center shower
-    spawnWave(30, { cannon: 'left' });
-    spawnWave(30, { cannon: 'right' });
-    spawnWave(50);
-
-    // Wave 1 (+180ms): Second shower wave
-    setTimeout(() => spawnWave(45), 180);
-
-    // Wave 2 (+360ms): Secondary cannons + sparkling stars
-    setTimeout(() => {
-      spawnWave(25, { cannon: 'left' });
-      spawnWave(25, { cannon: 'right' });
-      spawnWave(40, { shape: 'star' });
-    }, 360);
-
-    // Wave 3 (+560ms): Glitter circles shower
-    setTimeout(() => spawnWave(45, { shape: 'circle' }), 560);
-
-    // Wave 4 (+780ms): Long cascading streamers
-    setTimeout(() => spawnWave(40, { shape: 'ribbon' }), 780);
-
-    // Wave 5 (+1020ms): Grand finale gold shower
-    setTimeout(() => spawnWave(50), 1020);
-  }
-
-  triggerSekiroEmbers() {
-    const container = document.getElementById('trophy-confetti-container');
-    if (!container) return;
-
-    const emberColors = ['#ff3b30', '#ef4444', '#dc2626', '#f97316', '#fbbf24', '#7f1d1d', '#ffe4e6'];
-
-    const spawnEmberWave = (count) => {
-      while (container.childElementCount > 650) {
-        container.firstElementChild.remove();
-      }
-
-      const fragment = document.createDocumentFragment();
-      for (let i = 0; i < count; i++) {
-        const ember = document.createElement('div');
-        ember.className = 'sekiro-ember-piece';
-        ember.style.left = `${Math.random() * 100}%`;
-        const color = emberColors[Math.floor(Math.random() * emberColors.length)];
-        ember.style.backgroundColor = color;
-        ember.style.color = color;
-        const size = 5 + Math.random() * 9;
-        ember.style.width = `${size}px`;
-        ember.style.height = `${size}px`;
-        ember.style.animationDuration = `${1.8 + Math.random() * 2.0}s`;
-        ember.style.animationDelay = `${Math.random() * 0.2}s`;
-        ember.addEventListener('animationend', () => ember.remove(), { once: true });
-        fragment.appendChild(ember);
-      }
-      container.appendChild(fragment);
-    };
-
-    spawnEmberWave(60);
-    setTimeout(() => spawnEmberWave(50), 200);
-    setTimeout(() => spawnEmberWave(55), 450);
-    setTimeout(() => spawnEmberWave(65), 750);
-    setTimeout(() => spawnEmberWave(50), 1050);
-  }
+  triggerConfetti() { return triggerConfetti.call(this); }
+  triggerSekiroEmbers() { return triggerSekiroEmbers.call(this); }
 }

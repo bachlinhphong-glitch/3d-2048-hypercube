@@ -1,18 +1,10 @@
 {
   "name": "3d-2048-game",
-  "version": "1.0.0",
-  "description": "A stunning procedural 3D 2048 game built with Three.js and GSAP",
+  "version": "8.0.1",
+  "description": "Procedural 3D 2048 & 3x3x3 Hypercube built with Native ES Modules, Three.js, and GSAP (zero-build static deployment)",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "three": "^0.160.0",
-    "gsap": "^3.12.5"
-  },
-  "devDependencies": {
-    "vite": "^5.0.0"
+    "start": "python server.py",
+    "audit": "python tests/static_audit.py"
   }
 }

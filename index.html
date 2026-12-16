@@ -7,15 +7,13 @@
   {
     "imports": {
       "three": "./libs/three.module.js",
-      "three/addons/controls/OrbitControls.js": "./libs/controls/OrbitControls.js",
-      "three/addons/geometries/RoundedBoxGeometry.js": "./libs/geometries/RoundedBoxGeometry.js",
       "three/addons/": "./libs/",
       "three/examples/jsm/": "./libs/",
       "gsap": "./libs/gsap.module.js"
     }
   }
   </script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0d1117">
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -51,18 +49,23 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./src/style.css?v=6.8.90">
+  <link rel="stylesheet" href="./src/styles/base.css?v=8.0.1">
+  <link rel="stylesheet" href="./src/styles/hud.css?v=8.0.1">
+  <link rel="stylesheet" href="./src/styles/modals.css?v=8.0.1">
+  <link rel="stylesheet" href="./src/styles/themes.css?v=8.0.1">
   <script>
     if ('serviceWorker' in navigator) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=6.8.90').then(reg => {
+        navigator.serviceWorker.register('./sw.js').then(reg => {
           reg.update();
         }).catch(() => {});
       });
       navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController) return;
         try {
-          if (!sessionStorage.getItem('sw_reloaded_6890')) {
-            sessionStorage.setItem('sw_reloaded_6890', '1');
+          if (!sessionStorage.getItem('sw_reloaded_801')) {
+            sessionStorage.setItem('sw_reloaded_801', '1');
             window.location.reload();
           }
         } catch {}
@@ -73,6 +76,25 @@
 
 </head>
 <body class="theme-galaxy">
+  <!-- Reusable SVG Icon Sprite -->
+  <svg id="ui-icon-sprite" class="sr-svg-sprite" aria-hidden="true">
+    <defs>
+      <symbol id="ico-close" viewBox="0 0 14 14"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="ico-cube" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></symbol>
+      <symbol id="ico-trophy" viewBox="0 0 24 24"><path d="M6 9H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2"/><path d="M18 9h2a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2"/><path d="M4 3h16v6a8 8 0 0 1-16 0V3z"/><path d="M12 17v4"/><path d="M8 21h8"/></symbol>
+      <symbol id="ico-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></symbol>
+      <symbol id="ico-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+      <symbol id="ico-bolt" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+      <symbol id="ico-swords" viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M9.5 17.5L21 6V3h-3L6.5 14.5"/><path d="M11 19l-6-6"/><path d="M8 16l-4 4"/><path d="M5 21l-2-2"/></symbol>
+      <symbol id="ico-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+      <symbol id="ico-play" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></symbol>
+      <symbol id="ico-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></symbol>
+      <symbol id="ico-restart" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></symbol>
+      <symbol id="ico-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+      <symbol id="ico-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="ico-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+    </defs>
+  </svg>
   <!-- 3D WebGL Canvas Container -->
   <div id="canvas-container"></div>
   <!-- Low Empty Cells Heartbeat Danger Vignette -->
@@ -99,100 +121,37 @@
           <div class="stat-label" data-i18n="best">TOP</div>
           <div class="stat-value" id="best-val">0</div>
         </div>
-        <div class="stat-pill daily-streak-pill is-unlit" id="daily-streak-badge" role="button" tabindex="0" data-i18n-title="daily_streak_tooltip" title="Chuỗi ngày giữ lửa Hypercube">
-          <div class="stat-label" data-i18n="daily_streak_label">CHUỖI</div>
-          <div class="daily-streak-chip" id="daily-streak-chip">
+        <button type="button" class="stat-pill daily-streak-pill is-unlit" id="daily-streak-badge" data-i18n-title="daily_streak_tooltip" title="Chuỗi ngày giữ lửa Hypercube">
+          <span class="stat-label" data-i18n="daily_streak_label">CHUỖI</span>
+          <span class="daily-streak-chip" id="daily-streak-chip">
             <span class="daily-streak-flame" aria-hidden="true">🔥</span>
             <span id="daily-streak-num">0</span>
-          </div>
-        </div>
+          </span>
+        </button>
       </div>
 
       <!-- Cluster 3 (Center-Right): Shapes & Quick Modes -->
-      <div class="header-modes-cluster">        <div class="shape-quick-wrapper" id="shape-dropdown-wrapper">
+      <div class="header-modes-cluster">
+        <div class="shape-quick-wrapper" id="shape-dropdown-wrapper">
           <button id="btn-shape-trigger" class="shape-trigger-btn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Chọn hình khối 3D" data-i18n-title="shape_tooltip">
-            <svg class="header-btn-svg shape-prefix-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-              <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-              <line x1="12" y1="22.08" x2="12" y2="12"></line>
-            </svg>
+            <svg class="header-btn-svg shape-prefix-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-cube"/></svg>
             <span id="shape-trigger-label" data-i18n="shape_auto">Tiến Hóa</span>
-            <svg class="shape-chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
+            <svg class="shape-chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-chevron-down"/></svg>
           </button>
-          <!-- Custom Apple Glass Dropdown Menu -->
-          <div id="shape-glass-menu" class="apple-glass-dropdown" role="listbox" style="display:none;">
-            <div class="apple-glass-menu-item active" data-value="auto_evolution" data-i18n="shape_auto">Tiến Hóa</div>
-            <div class="apple-glass-menu-item" data-value="rounded_cube" data-i18n="shape_cube">Cube</div>
-            <div class="apple-glass-menu-item" data-value="prism_triangle" data-i18n="shape_triangle">Prism</div>
-            <div class="apple-glass-menu-item" data-value="hex_prism" data-i18n="shape_hex">Hex</div>
-            <div class="apple-glass-menu-item" data-value="cyber_pyramid" data-i18n="shape_pyramid">Pyramid</div>
-            <div class="apple-glass-menu-item" data-value="crystal_octahedron" data-i18n="shape_octahedron">Crystal</div>
-            <div class="apple-glass-menu-item" data-value="star_dodecahedron" data-i18n="shape_dodecahedron">Gem</div>
-            <div class="apple-glass-menu-item" data-value="stellar_icosahedron" data-i18n="shape_icosahedron">Icosa</div>
-            <div class="apple-glass-menu-item" data-value="chrono_capsule" data-i18n="shape_capsule">Capsule</div>
-            <div class="apple-glass-menu-item" data-value="plasma_torus" data-i18n="shape_torus">Ring</div>
-            <div class="apple-glass-menu-item" data-value="quantum_knot" data-i18n="shape_knot">Knot</div>
-            <div class="apple-glass-menu-item" data-value="core_sphere" data-i18n="shape_sphere">Sphere</div>
-            <div class="apple-glass-menu-item" data-value="portal_nexus" data-i18n="shape_portal">Nexus</div>
-            <div class="apple-glass-menu-item" data-value="cosmic_evolution" data-i18n="shape_cosmic">Cosmic</div>
-            <div class="apple-glass-menu-item" data-value="black_hole" data-i18n="shape_black_hole">Black Hole</div>
-            <div class="apple-glass-menu-item" data-value="saturn_rings" data-i18n="shape_saturn">Saturn</div>
-            <div class="apple-glass-menu-item" data-value="pulsar_star" data-i18n="shape_pulsar">Pulsar</div>
-            <div class="apple-glass-menu-item" data-value="magma_planet" data-i18n="shape_magma">Magma</div>
-            <div class="apple-glass-menu-item" data-value="asteroid" data-i18n="shape_asteroid">Asteroid</div>
-          </div>
-          <!-- Synchronized hidden select for backwards compatibility -->
-          <select id="header-select-shape" class="glass-select shape-quick-select" style="display:none;" title="Chọn hình khối 3D">
-            <option value="auto_evolution" data-i18n="shape_auto" selected>Tiến Hóa</option>
-            <option value="rounded_cube" data-i18n="shape_cube">Cube</option>
-            <option value="prism_triangle" data-i18n="shape_triangle">Prism</option>
-            <option value="hex_prism" data-i18n="shape_hex">Hex</option>
-            <option value="cyber_pyramid" data-i18n="shape_pyramid">Pyramid</option>
-            <option value="crystal_octahedron" data-i18n="shape_octahedron">Crystal</option>
-            <option value="star_dodecahedron" data-i18n="shape_dodecahedron">Gem</option>
-            <option value="stellar_icosahedron" data-i18n="shape_icosahedron">Icosa</option>
-            <option value="chrono_capsule" data-i18n="shape_capsule">Capsule</option>
-            <option value="plasma_torus" data-i18n="shape_torus">Ring</option>
-            <option value="quantum_knot" data-i18n="shape_knot">Knot</option>
-            <option value="core_sphere" data-i18n="shape_sphere">Sphere</option>
-            <option value="portal_nexus" data-i18n="shape_portal">Nexus</option>
-            <option value="cosmic_evolution" data-i18n="shape_cosmic">Cosmic</option>
-            <option value="black_hole" data-i18n="shape_black_hole">Black Hole</option>
-            <option value="saturn_rings" data-i18n="shape_saturn">Saturn</option>
-            <option value="pulsar_star" data-i18n="shape_pulsar">Pulsar</option>
-            <option value="magma_planet" data-i18n="shape_magma">Magma</option>
-            <option value="asteroid" data-i18n="shape_asteroid">Asteroid</option>
-          </select>
+          <!-- Custom Apple Glass Dropdown Menu (populated from SHAPE_OPTIONS in uiBinder.js) -->
+          <div id="shape-glass-menu" class="apple-glass-dropdown" role="listbox" style="display:none;"></div>
+          <!-- Synchronized custom Apple Glass dropdown above manages shape selection -->
         </div>
         <button id="btn-toggle-rush" class="glass-btn rush-btn" data-i18n-title="rush_tooltip" title="Chế độ đếm ngược Time Rush">
-          <svg class="header-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-          </svg>
+          <svg class="header-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-bolt"/></svg>
           <span class="btn-text" data-i18n="btn_rush">RUSH</span>
         </button>
         <button id="btn-toggle-boss" class="glass-btn boss-btn" data-i18n-title="boss_tooltip" title="Bật/Tắt Chế độ Đấu Trùm">
-          <svg class="header-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14.5 17.5L3 6V3h3l11.5 11.5"></path>
-            <path d="M13 19l6-6"></path>
-            <path d="M16 16l4 4"></path>
-            <path d="M19 21l2-2"></path>
-            <path d="M9.5 17.5L21 6V3h-3L6.5 14.5"></path>
-            <path d="M11 19l-6-6"></path>
-            <path d="M8 16l-4 4"></path>
-            <path d="M5 21l-2-2"></path>
-          </svg>
+          <svg class="header-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-swords"/></svg>
           <span class="btn-text" data-i18n="btn_boss">BOSS</span>
         </button>
         <button id="btn-quests-toggle" class="glass-btn quest-btn" data-i18n-title="quests_tooltip" title="Nhiệm vụ & Cúp 3D">
-          <svg class="header-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 9H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2"></path>
-            <path d="M18 9h2a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2"></path>
-            <path d="M4 3h16v6a8 8 0 0 1-16 0V3z"></path>
-            <path d="M12 17v4"></path>
-            <path d="M8 21h8"></path>
-          </svg>
+          <svg class="header-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-trophy"/></svg>
           <span class="btn-text" data-i18n="btn_quests">CÚP</span>
           <span id="quest-badge" class="quest-badge">0/7</span>
         </button>
@@ -209,11 +168,7 @@
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
             <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
           </svg>
-          <svg class="header-icon-svg icon-locked" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-            <circle cx="12" cy="16" r="1"></circle>
-          </svg>
+          <svg class="header-icon-svg icon-locked" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><use href="#ico-lock"/></svg>
         </button>
         <button id="btn-zen-mode" class="glass-btn icon-only-btn" data-i18n-title="zen_mode_tooltip" title="Chế độ Tối giản (Zen Mode - F2)">
           <svg class="header-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -222,10 +177,7 @@
           </svg>
         </button>
         <button id="btn-new-game" class="glass-btn primary" data-i18n-title="new_game_tooltip" title="Bắt đầu ván mới">
-          <svg class="header-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="1 4 1 10 7 10"></polyline>
-            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-          </svg>
+          <svg class="header-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-restart"/></svg>
           <span class="btn-text" data-i18n="btn_new_game">VÁN MỚI</span>
         </button>
         <button id="btn-help-toggle" class="glass-btn icon-only-btn" data-i18n-title="help_tooltip" title="Giới thiệu & Hướng dẫn">
@@ -236,20 +188,15 @@
           </svg>
         </button>
         <button id="btn-settings-toggle" class="glass-btn icon-only-btn" data-i18n-title="settings_tooltip" title="Cài đặt">
-          <svg class="header-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
+          <svg class="header-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-gear"/></svg>
         </button>
       </div>
     </header>
 
-    
-
-    <!-- Clean & Modern 3-Phase Energy Core HUD -->
+    <!-- Clean & Modern 4-Phase Energy Core HUD -->
     <div id="boss-hud" class="boss-hud" style="display: none;">
       <div class="boss-hud-inner">
-        <span id="boss-phase-badge" class="boss-phase-badge p1">PHASE 1 / 3</span>
+        <span id="boss-phase-badge" class="boss-phase-badge p1">PHASE 1 / 4</span>
         <div class="boss-hp-track">
           <div id="boss-hp-fill" class="boss-hp-fill" style="width: 100%;"></div>
           <span id="boss-hp-text" class="boss-hp-text">500 / 500 HP</span>
@@ -266,7 +213,7 @@
       <div class="cutin-content">
         <div class="cutin-text-block">
           <h2 id="boss-cutin-title" class="cutin-title">BOSS MODE ACTIVATED</h2>
-          <p id="boss-cutin-subtitle" class="cutin-subtitle">PHASE 1 / 3 — 500 HP</p>
+          <p id="boss-cutin-subtitle" class="cutin-subtitle">PHASE 1 / 4 — 500 HP</p>
         </div>
       </div>
     </div>
@@ -358,7 +305,7 @@
       </div>
     </div>
 
-    <!-- Summoner Spells Bar (Hệ thống Kỹ Năng: Lùi lại, Gợi ý, Đổi chỗ) -->
+    <!-- Summoner Spells Bar (Hệ thống 4 Kỹ Năng: Lùi lại, Gợi ý, Đổi chỗ, Phá khối) -->
     <div id="spell-bar" class="spell-bar">
       <!-- 1. LÙI LẠI (Undo - Frequently used, placed safely on the left) -->
       <button id="btn-spell-undo" class="spell-btn spell-btn-undo" data-i18n-title="spell_undo_title" title="Lùi lại nước trước (Phím Z)">
@@ -461,7 +408,7 @@
           <button id="btn-destroy-hud-cancel" class="swap-hud-btn cancel-btn destroy-hud-btn" type="button" title="Hủy chọn (Esc)" data-i18n="btn_cancel_esc">✕ Thoát</button>
         </div>
         <div class="swap-hud-body">
-          <div id="destroy-hud-text" class="swap-hud-text" data-i18n="destroy_hud_step">Chạm vào một khối số bất kỳ trên bàn cờ để loại bỏ ngay!</div>
+          <div id="destroy-hud-text" class="swap-hud-text" data-i18n="destroy_hud_step">Chạm 1 khối bất kỳ để phá!</div>
         </div>
       </div>
     </div>
@@ -474,11 +421,11 @@
       <!-- 3D Layer Wings (Tầng Trên / Tầng Dưới - tự động ẩn ở chế độ 4x4) -->
       <div class="dpad-layer-dock" id="dpad-layer-dock">
         <button class="dpad-layer-btn" id="btn-layer-up" data-dir="layerUp" title="Lên tầng trên (E / PageUp)" data-i18n-title="dpad_layer_up_title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m18 15-6-6-6 6"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><use href="#ico-chevron-up"/></svg>
           <span data-i18n="dpad_layer_up">TẦNG TRÊN (E)</span>
         </button>
         <button class="dpad-layer-btn" id="btn-layer-down" data-dir="layerDown" title="Xuống tầng dưới (Q / PageDown)" data-i18n-title="dpad_layer_down_title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><use href="#ico-chevron-down"/></svg>
           <span data-i18n="dpad_layer_down">TẦNG DƯỚI (Q)</span>
         </button>
       </div>
@@ -487,13 +434,13 @@
       <div class="dpad-disc" id="dpad-disc">
         <!-- 4 Directional Petals with generous touch zones -->
         <button class="dpad-petal dpad-petal-up" data-dir="up" title="Lên (W / ↑)" aria-label="Lên">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-chevron-up"/></svg>
         </button>
         <button class="dpad-petal dpad-petal-right" data-dir="right" title="Phải (D / →)" aria-label="Phải">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </button>
         <button class="dpad-petal dpad-petal-down" data-dir="down" title="Xuống (S / ↓)" aria-label="Xuống">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-chevron-down"/></svg>
         </button>
         <button class="dpad-petal dpad-petal-left" data-dir="left" title="Trái (A / ←)" aria-label="Trái">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
@@ -523,7 +470,7 @@
         <span class="hint-sep">|</span>
         <span><kbd>H</kbd> <span data-i18n="spell_hint">Gợi ý</span></span>
         <span class="hint-sep">|</span>
-        <span><kbd>Z</kbd> <span data-i18n="spell_undo">Đi lại</span></span>
+        <span><kbd>Z</kbd> <span data-i18n="spell_undo">Lùi lại</span></span>
       </div>
       <div class="hint-compact-pill mobile-only">
         <span class="hint-item">
@@ -539,17 +486,13 @@
           <span data-i18n="hint_mobile_swipe">Vuốt để trượt</span>
         </span>
         <span class="hint-sep">•</span>
-        <span class="hint-item" id="hint-mobile-rotate-container" style="cursor:pointer;" title="Nhấn để Khóa/Mở khóa góc nhìn 3D">
+        <span class="hint-item" id="hint-mobile-rotate-container" title="Nhấn để Khóa/Mở khóa góc nhìn 3D">
           <!-- 3D Orbit / Rotate icon -->
           <svg class="hint-svg hint-icon-unlocked" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21.5 2v6h-6"></path>
             <path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
           </svg>
-          <svg class="hint-svg hint-icon-locked" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-            <circle cx="12" cy="16" r="1"></circle>
-          </svg>
+          <svg class="hint-svg hint-icon-locked" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><use href="#ico-lock"/></svg>
           <span id="hint-mobile-rotate-text" data-i18n="hint_mobile_rotate">2 ngón để xoay</span>
         </span>
       </div>
@@ -596,9 +539,7 @@
         </div>
 
         <div class="match-stat-item">
-          <svg class="match-stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-          </svg>
+          <svg class="match-stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-bolt"/></svg>
           <div class="match-stat-content">
             <span class="match-stat-label" data-i18n="stat_apm">Tốc độ (APM)</span>
             <span id="modal-stat-apm" class="match-stat-val">0</span>
@@ -606,11 +547,7 @@
         </div>
 
         <div class="match-stat-item">
-          <svg class="match-stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-            <line x1="12" y1="22.08" x2="12" y2="12"></line>
-          </svg>
+          <svg class="match-stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-cube"/></svg>
           <div class="match-stat-content">
             <span class="match-stat-label" data-i18n="stat_max_tile">Khối lớn nhất</span>
             <span id="modal-stat-max-tile" class="match-stat-val">2</span>
@@ -620,20 +557,20 @@
 
       <div class="modal-actions">
         <button id="modal-btn-secondary" class="modal-btn secondary">
-          <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+          <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-restart"/></svg>
           <span data-i18n="modal_btn_new_game">Ván mới</span>
         </button>
         <button id="modal-btn-copy-emoji" class="modal-btn secondary emoji-copy-btn">
           <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
           <span data-i18n="modal_btn_copy_emoji">Chép Lưới</span>
         </button>
-        <button id="modal-btn-share" class="modal-btn" style="background: linear-gradient(135deg, #00f0ff, #7928ca); color: #fff;">
-          <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+        <button id="modal-btn-share" class="modal-btn">
+          <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-share"/></svg>
           <span data-i18n="modal_btn_share">Chia sẻ điểm</span>
         </button>
         <button id="modal-btn-primary" class="modal-btn primary">
-          <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-          <span data-i18n="modal_btn_continue">Chơi lại ngay</span>
+          <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-play"/></svg>
+          <span data-i18n="modal_btn_continue">Chơi Tiếp</span>
         </button>
       </div>
     </div>
@@ -644,36 +581,23 @@
     <div class="trophy-modal-card">
       <div class="trophy-modal-header">
         <div class="trophy-title-wrap">
-          <svg class="trophy-header-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 9H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2"></path>
-            <path d="M18 9h2a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2"></path>
-            <path d="M4 3h16v6a8 8 0 0 1-16 0V3z"></path>
-            <path d="M12 17v4"></path>
-            <path d="M8 21h8"></path>
-          </svg>
+          <svg class="trophy-header-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-trophy"/></svg>
           <div>
-            <h2 id="trophy-main-title" class="trophy-modal-title" data-i18n="trophy_modal_title">Phòng Cúp 3D Hypercube</h2>
-            <p id="trophy-main-subtitle" class="trophy-modal-subtitle" data-i18n="trophy_modal_subtitle">Hoàn thành 7 thử thách hoặc hạ Boss để mở Cúp 3D & Overdrive</p>
+            <h2 id="trophy-main-title" class="trophy-modal-title" data-i18n="trophy_modal_title">Phòng Cúp 3D</h2>
+            <p id="trophy-main-subtitle" class="trophy-modal-subtitle" data-i18n="trophy_modal_subtitle">Xong 7 nhiệm vụ hoặc hạ Boss để mở khóa</p>
           </div>
         </div>
-        <button id="trophy-modal-close" class="settings-close-btn" aria-label="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button id="trophy-modal-close" class="settings-close-btn" aria-label="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><use href="#ico-close"/></svg></button>
       </div>
 
       <!-- Trophy Switcher Tabs (Master vs Boss vs Tilepedia) -->
       <div class="trophy-tabs-nav">
         <button id="trophy-tab-c1" class="trophy-tab-btn active" data-tab="c1">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tab-svg">
-            <path d="M6 9H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2"></path>
-            <path d="M18 9h2a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2"></path>
-            <path d="M4 3h16v6a8 8 0 0 1-16 0V3z"></path>
-            <path d="M12 17v4"></path><path d="M8 21h8"></path>
-          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tab-svg"><use href="#ico-trophy"/></svg>
           <span data-i18n="trophy_tab_c1">Cúp Bậc Thầy</span>
         </button>
         <button id="trophy-tab-boss" class="trophy-tab-btn" data-tab="boss">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tab-svg">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tab-svg"><use href="#ico-star"/></svg>
           <span data-i18n="trophy_tab_boss">Cúp Chinh Phục Boss</span>
         </button>
         <button id="trophy-tab-tilepedia" class="trophy-tab-btn" data-tab="tilepedia">
@@ -688,7 +612,7 @@
       <!-- AI Auto-Play Active Notification Banner -->
       <div id="trophy-ai-lock-banner" class="trophy-ai-lock-banner" style="display: none;">
         <span class="ai-lock-icon">🤖</span>
-        <span class="ai-lock-text" data-i18n="trophy_ai_lock_msg">AI Auto-Play đang bật: Tiến độ nhiệm vụ và mở khóa thành tựu tạm khóa để đảm bảo tính công bằng! Hãy tắt AI để tự chơi và mở khóa.</span>
+        <span class="ai-lock-text" data-i18n="trophy_ai_lock_msg">AI đang bật — Tạm khóa nhiệm vụ & cúp.</span>
       </div>
 
       <div class="trophy-modal-body">
@@ -703,7 +627,7 @@
               <span id="trophy-celebrate-label" data-i18n="trophy_celebrate_btn">Bắn Pháo Hoa Ăn Mừng</span>
             </button>
             <button id="btn-play-overdrive" class="overdrive-unlock-btn locked" disabled>
-              <span id="overdrive-btn-label" data-i18n="overdrive_locked_btn">🔒 Hoàn thành 7/7 Nhiệm vụ hoặc Diệt Boss để mở OVERDRIVE</span>
+              <span id="overdrive-btn-label" data-i18n="overdrive_locked_btn">🔒 Xong 7 nhiệm vụ hoặc diệt Boss để mở OVERDRIVE</span>
             </button>
           </div>
         </div>
@@ -725,7 +649,7 @@
           <div class="boss-trophy-info-card">
             <div class="boss-trophy-tag" data-i18n="boss_trophy_tag">⚡ DANH HIỆU ĐỈNH CAO</div>
             <h3 class="boss-trophy-title" data-i18n="boss_trophy_title">Cúp Chinh Phục Lõi Kỳ Dị</h3>
-            <p class="boss-trophy-desc" data-i18n="boss_trophy_desc">Chế tác từ hợp kim lập phương ánh kim và vòng năng lượng plasma, lưu giữ dấu ấn vượt qua toàn bộ 4 Phase Boss 2048.</p>
+            <p class="boss-trophy-desc" data-i18n="boss_trophy_desc">Phần thưởng chinh phục toàn bộ 4 Phase Boss 2048.</p>
 
             <div class="boss-trophy-stats-box">
               <div class="boss-t-stat">
@@ -738,7 +662,7 @@
               </div>
               <div class="boss-t-stat">
                 <span class="label" data-i18n="boss_t_max_loop_label">Vòng lặp cao nhất:</span>
-                <span id="boss-t-max-loop" class="val" style="color: #c084fc;">Loop 1</span>
+                <span id="boss-t-max-loop" class="val">Loop 1</span>
               </div>
               <div class="boss-t-stat">
                 <span class="label" data-i18n="boss_t_req_label">Yêu cầu thử thách:</span>
@@ -751,8 +675,8 @@
             </div>
 
             <div class="boss-trophy-actions">
-              <button id="boss-trophy-play-btn" class="modal-btn primary" style="background: linear-gradient(135deg, #ef4444, #991b1b); border-color: #fca5a5; width: 100%;">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <button id="boss-trophy-play-btn" class="modal-btn primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-16"><use href="#ico-play"/></svg>
                 <span data-i18n="boss_btn_start_campaign">Bắt Đầu Chiến Dịch</span>
               </button>
             </div>
@@ -781,7 +705,7 @@
     <div class="daily-streak-modal-card">
       <div class="daily-streak-modal-header">
         <span class="daily-streak-modal-title" data-i18n="daily_streak_modal_title">CHUỖI LỬA LẬP PHƯƠNG</span>
-        <button id="daily-streak-modal-close" class="settings-close-btn" aria-label="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button id="daily-streak-modal-close" class="settings-close-btn" aria-label="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><use href="#ico-close"/></svg></button>
       </div>
       <div class="daily-streak-hero">
         <div id="daily-streak-hero-flame" class="daily-streak-hero-flame">🔥</div>
@@ -809,13 +733,11 @@
       <div class="welcome-modal-header">
         <div class="welcome-title-wrap">
           <div class="welcome-badge-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-            </svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-star"/></svg>
           </div>
           <div>
-            <h2 class="welcome-modal-title" data-i18n="welcome_title">Chào mừng bạn đến với 2048 Không Gian 3D!</h2>
-            <p class="welcome-modal-subtitle" data-i18n="welcome_subtitle">Khám phá thế giới giải đố số học không gian 3 chiều mượt mà & đỉnh cao</p>
+            <h2 class="welcome-modal-title" data-i18n="welcome_title">2048 Không Gian 3D</h2>
+            <p class="welcome-modal-subtitle" data-i18n="welcome_subtitle">Giải đố 3D mượt mà & đa tầng</p>
           </div>
         </div>
         <div class="welcome-header-actions">
@@ -823,7 +745,7 @@
             <button type="button" class="welcome-lang-btn" data-lang="vi">Tiếng Việt</button>
             <button type="button" class="welcome-lang-btn" data-lang="en">English</button>
           </div>
-          <button id="welcome-modal-close" class="settings-close-btn" aria-label="Đóng" title="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+          <button id="welcome-modal-close" class="settings-close-btn" aria-label="Đóng" title="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><use href="#ico-close"/></svg></button>
         </div>
       </div>
 
@@ -832,31 +754,21 @@
         <div class="welcome-features-grid">
           <div class="welcome-feature-card">
             <div class="welcome-feature-icon cube">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                <line x1="12" y1="22.08" x2="12" y2="12"></line>
-              </svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#ico-cube"/></svg>
             </div>
             <div class="welcome-feature-info">
-              <h4 data-i18n="welcome_feat1_title">Không Gian 3 Chiều & Đa Tầng</h4>
-              <p data-i18n="welcome_feat1_desc">Tự do trượt khối trong không gian 3D. Hỗ trợ bàn cờ 4x4 cổ điển và lồng lập phương 3x3x3 với 6 hướng trượt.</p>
+              <h4 data-i18n="welcome_feat1_title">Bàn 3D & Lập Phương</h4>
+              <p data-i18n="welcome_feat1_desc">Chơi bàn 4x4 hoặc lập phương 3x3x3 với 6 hướng trượt.</p>
             </div>
           </div>
 
           <div class="welcome-feature-card">
             <div class="welcome-feature-icon trophy">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M6 9H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2"></path>
-                <path d="M18 9h2a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2"></path>
-                <path d="M4 3h16v6a8 8 0 0 1-16 0V3z"></path>
-                <path d="M12 17v4"></path>
-                <path d="M8 21h8"></path>
-              </svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#ico-trophy"/></svg>
             </div>
             <div class="welcome-feature-info">
-              <h4 data-i18n="welcome_feat3_title">Nhiệm Vụ & Cúp 3D Độc Bản</h4>
-              <p data-i18n="welcome_feat3_desc">Hoàn thành 7 thử thách để mở khóa Cúp 3D tương tác thực tế vinh danh thành tích của bạn.</p>
+              <h4 data-i18n="welcome_feat3_title">Nhiệm Vụ & Cúp 3D</h4>
+              <p data-i18n="welcome_feat3_desc">Xong 7 nhiệm vụ để mở Cúp 3D và Overdrive.</p>
             </div>
           </div>
         </div>
@@ -907,22 +819,13 @@
     <div class="mode-confirm-card">
       <div class="mode-confirm-header">
         <div class="mode-confirm-icon-box" id="mode-confirm-icon-box">
-          <svg class="mode-confirm-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14.5 17.5L3 6V3h3l11.5 11.5"></path>
-            <path d="M13 19l6-6"></path>
-            <path d="M16 16l4 4"></path>
-            <path d="M19 21l2-2"></path>
-            <path d="M9.5 17.5L21 6V3h-3L6.5 14.5"></path>
-            <path d="M11 19l-6-6"></path>
-            <path d="M8 16l-4 4"></path>
-            <path d="M5 21l-2-2"></path>
-          </svg>
+          <svg class="mode-confirm-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-swords"/></svg>
         </div>
         <div class="mode-confirm-title-wrap">
           <h3 id="mode-confirm-title" class="mode-confirm-title" data-i18n="mode_confirm_boss_title">ĐẤU TRÙM (BOSS RAID)</h3>
           <p id="mode-confirm-subtitle" class="mode-confirm-subtitle" data-i18n="mode_confirm_boss_subtitle">Hạ gục Lõi Năng Lượng qua 4 Phase</p>
         </div>
-        <button id="mode-confirm-close" class="settings-close-btn" aria-label="Đóng" title="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button id="mode-confirm-close" class="settings-close-btn" aria-label="Đóng" title="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><use href="#ico-close"/></svg></button>
       </div>
 
       <div class="mode-confirm-body">
@@ -936,7 +839,7 @@
             </svg>
           </div>
           <div class="mode-warning-text">
-            <strong data-i18n="mode_warning_title">CẢNH BÁO TIẾN TRÌNH:</strong> <span data-i18n="mode_warning_desc">Bắt đầu chế độ này sẽ làm mới toàn bộ bàn cờ và xóa ván chơi dở hiện tại để bắt đầu tính điểm thử thách mới!</span>
+            <strong data-i18n="mode_warning_title">Lưu ý:</strong> <span data-i18n="mode_warning_desc">Ván hiện tại sẽ được làm mới.</span>
           </div>
         </div>
 
@@ -962,9 +865,7 @@
           </button>
           <button id="btn-mode-confirm-start" class="mode-start-btn">
             <span id="mode-confirm-start-text" data-i18n="mode_btn_start">Xác nhận & Bắt đầu</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="5 3 19 12 5 21 5 3"></polygon>
-            </svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-play"/></svg>
           </button>
         </div>
       </div>
@@ -1017,7 +918,7 @@
         <div class="boss-victory-title-wrap">
           <div class="boss-victory-tag-severance" data-i18n="boss_victory_tag">LÕI ĐÃ BỊ CHINH PHỤC • CORE CLEARED</div>
           <h2 id="boss-victory-heading" class="boss-victory-title" data-i18n="boss_victory_heading">CHINH PHỤC BOSS 2048!</h2>
-          <p id="boss-victory-subtitle" class="boss-victory-subtitle" data-i18n="boss_victory_congrats">Bạn đã làm chủ ma trận lập phương 3D và vượt qua toàn bộ 4 Phase của Boss Lõi Năng Lượng!</p>
+          <p id="boss-victory-subtitle" class="boss-victory-subtitle" data-i18n="boss_victory_congrats">Vượt qua toàn bộ 4 Phase Boss!</p>
         </div>
 
         <!-- Slim 1-line AI Banner Pill -->
@@ -1033,14 +934,12 @@
         <div class="boss-achievement-container">
           <div class="boss-achievement-badge">
             <div class="boss-achievement-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-              </svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-star"/></svg>
             </div>
             <div class="boss-achievement-details">
               <div class="boss-achievement-tier" data-i18n="boss_achieve_tier">MỞ KHÓA DANH HIỆU ĐẶC BIỆT</div>
               <div class="boss-achievement-name" data-i18n="boss_achieve_name">CHỦ NHÂN LÕI KỲ DỊ</div>
-              <div class="boss-achievement-desc" data-i18n="boss_achieve_desc">Vượt qua toàn bộ 4 Phase Boss Lõi 3D bằng cú gộp 2048 quyết định!</div>
+              <div class="boss-achievement-desc" data-i18n="boss_achieve_desc">Hạ toàn bộ 4 Phase Boss bằng khối 2048.</div>
             </div>
           </div>
         </div>
@@ -1086,13 +985,13 @@
         <!-- Primary Action: New Game+ Loop / Continue -->
         <button id="boss-victory-btn-loop" class="boss-v-start-btn loop-btn">
           <span id="boss-v-btn-loop-text">⚔️ Tiến vào Vòng lặp 2 (NG+ • +50% Điểm)</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;"><polyline points="9 18 15 12 9 6"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="icon-16"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
 
         <!-- Action Buttons Row -->
         <div class="boss-victory-sub-actions">
           <button id="boss-victory-btn-share" class="modal-btn boss-btn-gold-share">
-            <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+            <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-share"/></svg>
             <span data-i18n="boss_btn_share">Chia Sẻ Kết Quả</span>
           </button>
           <button id="boss-victory-btn-endless" class="modal-btn secondary">
@@ -1104,8 +1003,6 @@
           <button id="boss-victory-btn-restart" class="modal-btn secondary">
             <span data-i18n="boss_btn_restart">🔄 Ván mới</span>
           </button>
-          <button id="boss-victory-btn-continue" style="display: none;"></button>
-          <button id="boss-victory-btn-fireworks" style="display: none;"></button>
         </div>
       </div>
     </div>
@@ -1116,13 +1013,10 @@
     <div class="settings-modal-card">
       <div class="settings-header">
         <div class="settings-title-wrap">
-          <svg class="settings-header-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
+          <svg class="settings-header-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-gear"/></svg>
           <h3 class="settings-title" data-i18n="settings_title">Cài Đặt</h3>
         </div>
-        <button id="btn-close-settings" class="settings-close-btn" title="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button id="btn-close-settings" class="settings-close-btn" title="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><use href="#ico-close"/></svg></button>
       </div>
 
       <div class="settings-body">
@@ -1165,30 +1059,10 @@
           </select>
         </div>
 
-        <!-- 4. Hình dạng khối 3D (8 tùy chọn) -->
+        <!-- 4. Hình dạng khối 3D (19 tùy chọn — render từ SHAPE_OPTIONS) -->
         <div class="settings-row">
           <label class="settings-label" data-i18n="setting_shape">Hình khối 3D</label>
-          <select id="select-shape" class="settings-select">
-            <option value="auto_evolution" data-i18n="shape_auto" selected>Tiến Hóa</option>
-            <option value="rounded_cube" data-i18n="shape_cube">Cube</option>
-            <option value="prism_triangle" data-i18n="shape_triangle">Prism</option>
-            <option value="hex_prism" data-i18n="shape_hex">Hex</option>
-            <option value="cyber_pyramid" data-i18n="shape_pyramid">Pyramid</option>
-            <option value="crystal_octahedron" data-i18n="shape_octahedron">Crystal</option>
-            <option value="star_dodecahedron" data-i18n="shape_dodecahedron">Gem</option>
-            <option value="stellar_icosahedron" data-i18n="shape_icosahedron">Icosa</option>
-            <option value="chrono_capsule" data-i18n="shape_capsule">Capsule</option>
-            <option value="plasma_torus" data-i18n="shape_torus">Ring</option>
-            <option value="quantum_knot" data-i18n="shape_knot">Knot</option>
-            <option value="core_sphere" data-i18n="shape_sphere">Sphere</option>
-            <option value="portal_nexus" data-i18n="shape_portal">Nexus</option>
-            <option value="cosmic_evolution" data-i18n="shape_cosmic">Cosmic</option>
-            <option value="black_hole" data-i18n="shape_black_hole">Black Hole</option>
-            <option value="saturn_rings" data-i18n="shape_saturn">Saturn</option>
-            <option value="pulsar_star" data-i18n="shape_pulsar">Pulsar</option>
-            <option value="magma_planet" data-i18n="shape_magma">Magma</option>
-            <option value="asteroid" data-i18n="shape_asteroid">Asteroid</option>
-          </select>
+          <select id="select-shape" class="settings-select"></select>
         </div>
 
         <!-- 5. Giao diện & Ảnh nền -->
@@ -1230,11 +1104,6 @@
             <option value="high" data-i18n="graphics_high">Chế độ hiệu năng cao</option>
             <option value="medium" selected data-i18n="graphics_medium">Chế độ cân bằng</option>
             <option value="low" data-i18n="graphics_low">Chế độ tiết kiệm pin</option>
-          </select>
-          <select id="select-fps" style="display:none">
-            <option value="max">Tối đa (165Hz/300Hz)</option>
-            <option value="120" selected>Cân bằng (120 FPS)</option>
-            <option value="60">Tiết kiệm pin (60 FPS)</option>
           </select>
         </div>
 
@@ -1319,7 +1188,7 @@
           </select>
         </div>
 
-        <!-- 8. Phím ảo D-Pad (Virtual Controls) -->
+        <!-- 9. Phím ảo D-Pad (Virtual Controls) -->
         <div class="settings-row">
           <label class="settings-label" data-i18n="setting_dpad">Phím ảo D-Pad</label>
           <select id="select-dpad" class="settings-select">
@@ -1329,11 +1198,11 @@
           </select>
         </div>
 
-        <!-- 9. Chia sẻ -->
+        <!-- 10. Chia sẻ -->
         <div class="settings-row">
           <label class="settings-label" data-i18n="setting_share">Chia sẻ</label>
           <button id="btn-share-score" class="glass-btn share-action-btn">
-            <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+            <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#ico-share"/></svg>
             <span data-i18n="btn_share">Chia sẻ điểm số</span>
           </button>
         </div>
@@ -1347,9 +1216,9 @@
       <div class="share-modal-header">
         <div class="share-modal-title-cluster">
           <h3 class="share-modal-title" data-i18n="share_title">Chia Sẻ Điểm Số</h3>
-          <p class="share-modal-subtitle" data-i18n="share_subtitle">Khoe thành tích cùng bạn bè qua các mạng xã hội!</p>
+          <p class="share-modal-subtitle" data-i18n="share_subtitle">Khoe điểm với bạn bè</p>
         </div>
-        <button id="btn-close-share" class="share-close-btn" aria-label="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button id="btn-close-share" class="share-close-btn" aria-label="Đóng"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><use href="#ico-close"/></svg></button>
       </div>
 
       <!-- Preview Score Badge -->
@@ -1368,10 +1237,7 @@
           🎮 Tôi vừa đạt <b id="challenge-score-val">0</b> điểm với khối <b id="challenge-tile-val">2</b>! Bạn dám thử sức vượt qua không?
         </div>
         <button class="share-challenge-copy-btn" id="btn-copy-challenge">
-          <svg class="challenge-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-          </svg>
+          <svg class="challenge-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#ico-copy"/></svg>
           <span id="challenge-btn-label" data-i18n="challenge_copy_btn">Sao chép lời thách đấu</span>
         </button>
       </div>
@@ -1419,7 +1285,7 @@
         </button>
 
         <button class="share-app-btn share-copy" id="btn-share-copy" data-app="copy" title="Sao chép liên kết vào clipboard">
-          <svg class="share-app-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <svg class="share-app-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#ico-copy"/></svg>
           <span class="share-app-name" id="label-share-copy" data-i18n="share_copy">Sao chép link</span>
         </button>
       </div>
@@ -1427,6 +1293,6 @@
   </div>
 
   <!-- Main Game Script -->
-  <script type="module" src="./src/main.js?v=6.8.79"></script>
+  <script type="module" src="./src/main.js?v=8.0.1"></script>
 </body>
 </html>

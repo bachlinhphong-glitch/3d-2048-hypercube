@@ -5,6 +5,39 @@ const INDICES_CACHE = {
   4: { forward: [0, 1, 2, 3], reverse: [3, 2, 1, 0] }
 };
 
+const DIRECTION_VECTORS = {
+  up:        { l: 0,  r: -1, c: 0 },
+  down:      { l: 0,  r: 1,  c: 0 },
+  left:      { l: 0,  r: 0,  c: -1 },
+  right:     { l: 0,  r: 0,  c: 1 },
+  layerUp:   { l: 1,  r: 0,  c: 0 },
+  layerDown: { l: -1, r: 0,  c: 0 }
+};
+
+function createDefaultSpells() {
+  return {
+    hint: { used: 0, ready: true },
+    undo: { used: 0, ready: true },
+    swap: { used: 0, ready: true },
+    destroy: { used: 0, ready: true }
+  };
+}
+
+function cloneSpells(spells) {
+  return {
+    hint: spells?.hint ? { used: Number(spells.hint.used) || 0, ready: !!spells.hint.ready } : { used: 0, ready: true },
+    undo: spells?.undo ? { used: Number(spells.undo.used) || 0, ready: !!spells.undo.ready } : { used: 0, ready: true },
+    swap: spells?.swap ? { used: Number(spells.swap.used) || 0, ready: !!spells.swap.ready } : { used: 0, ready: true },
+    destroy: spells?.destroy ? { used: Number(spells.destroy.used) || 0, ready: !!spells.destroy.ready } : { used: 0, ready: true }
+  };
+}
+
+function safeCellLogVal(cell) {
+  if (!cell) return 0;
+  if (cell.isWildcard || cell.value <= 0) return 4;
+  return Math.log2(cell.value);
+}
+
 // Static Corner snake gradient matrices for 4x4 evaluation
 const STATIC_SNAKE_4X4 = [
   // Top-Left snake
@@ -52,6 +85,7 @@ export class Game2048Logic {
 
     // Rush & Overdrive & Streak State
     this.isRushMode = false;
+    this.rushLevel = 1;
     this.isOverdriveMode = false;
     this.moveCount = 0;
     this.mergeStreak = 0;
@@ -62,12 +96,7 @@ export class Game2048Logic {
     // Hồi chiêu khi đạt mốc 256, sau đó gấp đôi (512, 1024, 2048...).
     this.maxSpellUses = 2;
     this.nextRechargeMilestone = 256;
-    this.spells = {
-      hint: { used: 0, ready: true },
-      undo: { used: 0, ready: true },
-      swap: { used: 0, ready: true },
-      destroy: { used: 0, ready: true }
-    };
+    this.spells = createDefaultSpells();
     this.history = [];
   }
 
@@ -91,6 +120,7 @@ export class Game2048Logic {
 
   setRushMode(enabled) {
     this.isRushMode = enabled;
+    this.rushLevel = 1;
     this.moveCount = 0;
     this.mergeStreak = 0;
   }
@@ -150,24 +180,11 @@ export class Game2048Logic {
     this.maxMergeStreak = 0;
 
     // Reset summoner spells (mỗi bổ trợ tối đa 2 lần/game, dùng 1 lần thì chờ hồi chiêu mốc 256)
+    this.rushLevel = 1;
     this.maxSpellUses = 2;
     this.nextRechargeMilestone = 256;
-    this.spells = {
-      hint: { used: 0, ready: true },
-      undo: { used: 0, ready: true },
-      swap: { used: 0, ready: true },
-      destroy: { used: 0, ready: true }
-    };
+    this.spells = createDefaultSpells();
     this.history = [];
-  }
-
-  get spellCharges() {
-    return {
-      hint: Math.max(0, this.maxSpellUses - this.spells.hint.used),
-      undo: Math.max(0, this.maxSpellUses - this.spells.undo.used),
-      swap: Math.max(0, this.maxSpellUses - this.spells.swap.used),
-      destroy: Math.max(0, this.maxSpellUses - (this.spells.destroy ? this.spells.destroy.used : 0))
-    };
   }
 
   serializeState() {
@@ -188,36 +205,63 @@ export class Game2048Logic {
       mergeStreak: this.mergeStreak || 0,
       maxMergeStreak: this.maxMergeStreak || 0,
       nextRechargeMilestone: this.nextRechargeMilestone,
-      spells: JSON.parse(JSON.stringify(this.spells)),
+      spells: cloneSpells(this.spells),
       history: this.history.slice(-5)
     };
   }
 
+  _normalizeGrid(rawGrid) {
+    if (!Array.isArray(rawGrid) || rawGrid.length !== this.layers) return null;
+    const grid = new Array(this.layers);
+    for (let l = 0; l < this.layers; l++) {
+      const rawLayer = rawGrid[l];
+      if (!Array.isArray(rawLayer) || rawLayer.length !== this.rows) return null;
+      const layer = new Array(this.rows);
+      for (let r = 0; r < this.rows; r++) {
+        const rawRow = rawLayer[r];
+        if (!Array.isArray(rawRow) || rawRow.length !== this.cols) return null;
+        const row = new Array(this.cols);
+        for (let c = 0; c < this.cols; c++) {
+          const cell = rawRow[c];
+          if (cell && typeof cell === 'object') {
+            row[c] = {
+              value: Number(cell.value) || 0,
+              id: cell.id,
+              isBomb: !!cell.isBomb,
+              bombCountdown: Number(cell.bombCountdown) || 0,
+              isWildcard: !!cell.isWildcard
+            };
+          } else {
+            row[c] = null;
+          }
+        }
+        layer[r] = row;
+      }
+      grid[l] = layer;
+    }
+    return grid;
+  }
+
   deserializeState(data) {
     if (!data || !data.grid) return false;
-    this.grid = data.grid;
-    this.score = data.score || 0;
-    this.scoreMultiplier = data.scoreMultiplier || 1.0;
+    const validGrid = this._normalizeGrid(data.grid);
+    if (!validGrid) return false;
+    this.grid = validGrid;
+    this.score = Number(data.score) || 0;
+    this.scoreMultiplier = Number(data.scoreMultiplier) || 1.0;
     this.won = !!data.won;
     this.keepPlaying = !!data.keepPlaying;
     this.gameOver = !!data.gameOver;
     this.isRushMode = !!data.isRushMode;
     this.isOverdriveMode = !!data.isOverdriveMode;
-    this.moveCount = data.moveCount || 0;
-    this.mergeStreak = data.mergeStreak || 0;
-    this.maxMergeStreak = data.maxMergeStreak || this.mergeStreak || 0;
-    this.nextRechargeMilestone = data.nextRechargeMilestone || 256;
-    if (data.spells) {
-      this.spells = {
-        hint: (data.spells && data.spells.hint) ? data.spells.hint : { used: 0, ready: true },
-        undo: (data.spells && data.spells.undo) ? data.spells.undo : { used: 0, ready: true },
-        swap: (data.spells && data.spells.swap) ? data.spells.swap : { used: 0, ready: true },
-        destroy: (data.spells && data.spells.destroy) ? data.spells.destroy : { used: 0, ready: true }
-      };
-    } else {
-      this.initSpells();
-    }
-    if (data.history) this.history = data.history;
+    this.moveCount = Number(data.moveCount) || 0;
+    this.mergeStreak = Number(data.mergeStreak) || 0;
+    this.maxMergeStreak = Number(data.maxMergeStreak) || this.mergeStreak || 0;
+    this.nextRechargeMilestone = Number(data.nextRechargeMilestone) || 256;
+    this.spells = data.spells ? cloneSpells(data.spells) : createDefaultSpells();
+    this.history = Array.isArray(data.history)
+      ? data.history.filter(h => h && Array.isArray(h.grid) && h.grid.length === this.layers)
+      : [];
     return true;
   }
 
@@ -330,38 +374,33 @@ export class Game2048Logic {
     return false;
   }
 
-  // Move in 6 directions: 'up', 'down', 'left', 'right', 'layerUp', 'layerDown'
-  move(direction) {
-    const vectors = {
-      up:        { l: 0,  r: -1, c: 0 },
-      down:      { l: 0,  r: 1,  c: 0 },
-      left:      { l: 0,  r: 0,  c: -1 },
-      right:     { l: 0,  r: 0,  c: 1 },
-      layerUp:   { l: 1,  r: 0,  c: 0 },
-      layerDown: { l: -1, r: 0,  c: 0 }
+  _resolveMergedValue(tileA, tileB) {
+    if (tileA.isWildcard && tileB.isWildcard) return 16;
+    if (tileA.isWildcard) return (tileB.value || 2) * 2;
+    if (tileB.isWildcard) return (tileA.value || 2) * 2;
+    return tileB.value * 2;
+  }
+
+  _getAxesForDirection(direction) {
+    const vector = DIRECTION_VECTORS[direction];
+    if (!vector) return null;
+    if (this.mode === '4x4' && vector.l !== 0) return null;
+    return {
+      vector,
+      layerIndices: vector.l === 1 ? (INDICES_CACHE[this.layers]?.reverse || [0]) : (INDICES_CACHE[this.layers]?.forward || [0]),
+      rowIndices: vector.r === 1 ? (INDICES_CACHE[this.rows]?.reverse || [0]) : (INDICES_CACHE[this.rows]?.forward || [0]),
+      colIndices: vector.c === 1 ? (INDICES_CACHE[this.cols]?.reverse || [0]) : (INDICES_CACHE[this.cols]?.forward || [0])
     };
+  }
 
-    const vector = vectors[direction];
-    if (!vector) return { moved: false };
-
-    // Ignore layer moves in 4x4
-    if (this.mode === '4x4' && vector.l !== 0) return { moved: false };
-
-    // Determine traversal order (zero-allocation static lookup)
-    const layerIndices = vector.l === 1 ? (INDICES_CACHE[this.layers]?.reverse || [0]) : (INDICES_CACHE[this.layers]?.forward || [0]);
-    const rowIndices = vector.r === 1 ? (INDICES_CACHE[this.rows]?.reverse || [0]) : (INDICES_CACHE[this.rows]?.forward || [0]);
-    const colIndices = vector.c === 1 ? (INDICES_CACHE[this.cols]?.reverse || [0]) : (INDICES_CACHE[this.cols]?.forward || [0]);
-
+  _slideGridAlongAxes(axes) {
+    const { vector, layerIndices, rowIndices, colIndices } = axes;
     let moved = false;
     let scoreAdded = 0;
+    let defusedBombs = 0;
     const movements = [];
     const mergedGrid = this.createEmptyGrid();
     const newGrid = this.createEmptyGrid();
-
-    // Snapshot board state before making a move (for Undo spell)
-    this.saveSnapshot();
-
-    let defusedBombs = 0;
 
     for (const l of layerIndices) {
       for (const r of rowIndices) {
@@ -369,201 +408,170 @@ export class Game2048Logic {
           const tile = this.grid[l][r][c];
           if (!tile) continue;
 
-          let currL = l;
-          let currR = r;
-          let currC = c;
+          let currL = l, currR = r, currC = c;
+          let nextL = currL + vector.l, nextR = currR + vector.r, nextC = currC + vector.c;
 
-          let nextL = currL + vector.l;
-          let nextR = currR + vector.r;
-          let nextC = currC + vector.c;
-
-          // Slide through empty space
           while (
             nextL >= 0 && nextL < this.layers &&
             nextR >= 0 && nextR < this.rows &&
             nextC >= 0 && nextC < this.cols &&
             !newGrid[nextL][nextR][nextC]
           ) {
-            currL = nextL;
-            currR = nextR;
-            currC = nextC;
-            nextL = currL + vector.l;
-            nextR = currR + vector.r;
-            nextC = currC + vector.c;
+            currL = nextL; currR = nextR; currC = nextC;
+            nextL = currL + vector.l; nextR = currR + vector.r; nextC = currC + vector.c;
           }
 
-          // Check for collision with an existing tile
-          const targetTile = (nextL >= 0 && nextL < this.layers && nextR >= 0 && nextR < this.rows && nextC >= 0 && nextC < this.cols) ? newGrid[nextL][nextR][nextC] : null;
+          const inBounds = nextL >= 0 && nextL < this.layers && nextR >= 0 && nextR < this.rows && nextC >= 0 && nextC < this.cols;
+          const targetTile = inBounds ? newGrid[nextL][nextR][nextC] : null;
           const canMerge = targetTile && !mergedGrid[nextL][nextR][nextC] &&
             (targetTile.value === tile.value || targetTile.isWildcard || tile.isWildcard);
 
           if (canMerge) {
-            // Merge!
-            let newValue;
-            if (tile.isWildcard && targetTile.isWildcard) {
-              newValue = 16;
-            } else if (tile.isWildcard) {
-              newValue = targetTile.value * 2;
-            } else if (targetTile.isWildcard) {
-              newValue = tile.value * 2;
-            } else {
-              newValue = targetTile.value * 2;
-            }
-            targetTile.isWildcard = false;
-            tile.isWildcard = false;
+            const newValue = this._resolveMergedValue(tile, targetTile);
             scoreAdded += newValue;
+            if (tile.isBomb) defusedBombs++;
+            if (targetTile.isBomb) defusedBombs++;
 
-            if (tile.isBomb || targetTile.isBomb) {
-              defusedBombs++;
-              targetTile.isBomb = false;
-              targetTile.bombCountdown = 0;
-            }
-
-            movements.push({
-              tile: tile,
-              from: { l, r, c },
-              to: { l: nextL, r: nextR, c: nextC },
-              mergedInto: targetTile,
-              newValue: newValue
-            });
-
+            newGrid[nextL][nextR][nextC] = {
+              ...targetTile,
+              value: newValue,
+              isWildcard: false,
+              isBomb: false,
+              bombCountdown: 0
+            };
+            movements.push({ tile, from: { l, r, c }, to: { l: nextL, r: nextR, c: nextC }, mergedInto: targetTile, newValue });
             mergedGrid[nextL][nextR][nextC] = true;
-            targetTile.value = newValue;
             moved = true;
           } else {
-            // Normal slide to farthest empty slot
-            newGrid[currL][currR][currC] = tile;
+            newGrid[currL][currR][currC] = { ...tile };
             if (currL !== l || currR !== r || currC !== c) {
               moved = true;
-              movements.push({
-                tile: tile,
-                from: { l, r, c },
-                to: { l: currL, r: currR, c: currC },
-                mergedInto: null,
-                newValue: null
-              });
+              movements.push({ tile, from: { l, r, c }, to: { l: currL, r: currR, c: currC }, mergedInto: null, newValue: null });
             }
           }
         }
       }
     }
+    return { moved, newGrid, scoreAdded, movements, defusedBombs };
+  }
 
-    if (moved) {
-      this.grid = newGrid;
-      const hadMerge = movements.some(m => !!m.mergedInto);
-      if (hadMerge) {
-        this.mergeStreak = (this.mergeStreak || 0) + 1;
-        this.maxMergeStreak = Math.max(this.maxMergeStreak || 0, this.mergeStreak);
-      } else {
-        this.mergeStreak = 0;
-      }
-      const isFeverActive = this.mergeStreak >= 5;
-      const feverMultiplier = isFeverActive ? 2.0 : 1.0;
-      const totalMultiplier = (this.scoreMultiplier || 1.0) * feverMultiplier;
-      const finalScoreAdded = Math.round(scoreAdded * totalMultiplier);
-      this.score += finalScoreAdded;
-      if (this.score > this.bestScore) {
-        this.bestScore = this.score;
-        this.saveBestScore();
-      }
-
-      this.moveCount++;
-
-      // Process Bomb Countdowns if in Rush Mode
-      const explodedBombs = [];
-      const updatedBombs = [];
-      if (this.isRushMode) {
-        for (let l = 0; l < this.layers; l++) {
-          for (let r = 0; r < this.rows; r++) {
-            for (let c = 0; c < this.cols; c++) {
-              const tile = this.grid[l][r][c];
-              if (tile && tile.isBomb) {
-                tile.bombCountdown--;
-                if (tile.bombCountdown <= 0) {
-                  explodedBombs.push(tile);
-                  tile.isBomb = false;
-                } else {
-                  updatedBombs.push(tile);
-                }
-              }
+  _tickRushBombs() {
+    const explodedBombs = [];
+    const updatedBombs = [];
+    if (!this.isRushMode) return { explodedBombs, updatedBombs };
+    for (let l = 0; l < this.layers; l++) {
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const tile = this.grid[l][r][c];
+          if (tile && tile.isBomb) {
+            tile.bombCountdown--;
+            if (tile.bombCountdown <= 0) {
+              explodedBombs.push(tile);
+              tile.isBomb = false;
+            } else {
+              updatedBombs.push(tile);
             }
           }
         }
       }
+    }
+    return { explodedBombs, updatedBombs };
+  }
 
-      // Check win condition (2048)
-      let wonThisTurn = false;
-      if (!this.won && !this.keepPlaying) {
-        for (let l = 0; l < this.layers; l++) {
-          for (let r = 0; r < this.rows; r++) {
-            for (let c = 0; c < this.cols; c++) {
-              if (this.grid[l][r][c] && this.grid[l][r][c].value >= 2048) {
-                this.won = true;
-                wonThisTurn = true;
-                break;
-              }
-            }
-            if (wonThisTurn) break;
-          }
-          if (wonThisTurn) break;
-        }
-      }
-
-      const isOver = !this.hasValidMoves();
-      this.gameOver = isOver;
-
-      // Check if merged tile reaches or exceeds the cooldown milestone (256, 512, 1024, ...)
-      let maxTileMerged = 0;
-      for (const m of movements) {
-        if (m.mergedInto && m.newValue) {
-          maxTileMerged = Math.max(maxTileMerged, m.newValue);
-        }
-      }
-
-      let spellRecharged = false;
-      let milestoneAchieved = 0;
-      if (maxTileMerged >= this.nextRechargeMilestone) {
-        milestoneAchieved = this.nextRechargeMilestone;
-        let rechargedCount = 0;
-        for (const k in this.spells) {
-          if (!this.spells[k].ready && this.spells[k].used < this.maxSpellUses) {
-            this.spells[k].ready = true;
-            rechargedCount++;
+  _checkWinCondition() {
+    if (this.won || this.keepPlaying) return false;
+    for (let l = 0; l < this.layers; l++) {
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          if (this.grid[l][r][c] && this.grid[l][r][c].value >= 2048) {
+            this.won = true;
+            return true;
           }
         }
-        if (rechargedCount > 0) {
-          spellRecharged = true;
-        }
-        // Advance milestone to next power of 2 (gấp đôi: 256 -> 512 -> 1024 -> 2048...)
-        while (this.nextRechargeMilestone <= maxTileMerged) {
-          this.nextRechargeMilestone *= 2;
+      }
+    }
+    return false;
+  }
+
+  _checkSpellMilestoneRecharge(movements) {
+    let maxTileMerged = 0;
+    for (const m of movements) {
+      if (m.mergedInto && m.newValue) maxTileMerged = Math.max(maxTileMerged, m.newValue);
+    }
+    let spellRecharged = false;
+    let milestoneAchieved = 0;
+    if (maxTileMerged >= this.nextRechargeMilestone) {
+      milestoneAchieved = this.nextRechargeMilestone;
+      let rechargedCount = 0;
+      for (const k in this.spells) {
+        if (!this.spells[k].ready && this.spells[k].used < this.maxSpellUses) {
+          this.spells[k].ready = true;
+          rechargedCount++;
         }
       }
+      if (rechargedCount > 0) spellRecharged = true;
+      while (this.nextRechargeMilestone <= maxTileMerged) {
+        this.nextRechargeMilestone *= 2;
+      }
+    }
+    return { spellRecharged, milestoneAchieved };
+  }
 
-      return {
-        moved: true,
-        scoreAdded: finalScoreAdded,
-        baseScoreAdded: scoreAdded,
-        scoreMultiplier: totalMultiplier,
-        feverMultiplier,
-        isFeverActive,
-        mergeStreak: this.mergeStreak,
-        movements,
-        defusedBombs,
-        explodedBombs,
-        updatedBombs,
-        won: wonThisTurn,
-        gameOver: isOver,
-        spellRecharged,
-        milestoneAchieved,
-        nextRechargeMilestone: this.nextRechargeMilestone,
-        spells: this.getSpellsState()
-      };
+  // Move in 6 directions: 'up', 'down', 'left', 'right', 'layerUp', 'layerDown'
+  move(direction) {
+    const axes = this._getAxesForDirection(direction);
+    if (!axes) return { moved: false };
+
+    const { moved, newGrid, scoreAdded, movements, defusedBombs } = this._slideGridAlongAxes(axes);
+    if (!moved) return { moved: false };
+
+    // Save snapshot ONLY once a real move occurred (prevents history shift loss on failed moves)
+    this.saveSnapshot();
+    this.grid = newGrid;
+    const hadMerge = movements.some((m) => !!m.mergedInto);
+    if (hadMerge) {
+      this.mergeStreak = (this.mergeStreak || 0) + 1;
+      this.maxMergeStreak = Math.max(this.maxMergeStreak || 0, this.mergeStreak);
+    } else {
+      this.mergeStreak = 0;
     }
 
-    // If move failed, discard the redundant snapshot
-    this.history.pop();
-    return { moved: false };
+    const isFeverActive = this.mergeStreak >= 5;
+    const feverMultiplier = isFeverActive ? 2.0 : 1.0;
+    const totalMultiplier = (this.scoreMultiplier || 1.0) * feverMultiplier;
+    const finalScoreAdded = Math.round(scoreAdded * totalMultiplier);
+    this.score += finalScoreAdded;
+    if (this.score > this.bestScore) {
+      this.bestScore = this.score;
+      this.saveBestScore();
+    }
+    this.moveCount++;
+
+    const { explodedBombs, updatedBombs } = this._tickRushBombs();
+    const wonThisTurn = this._checkWinCondition();
+    const isOver = !this.hasValidMoves();
+    this.gameOver = isOver;
+    const { spellRecharged, milestoneAchieved } = this._checkSpellMilestoneRecharge(movements);
+
+    return {
+      moved: true,
+      scoreAdded: finalScoreAdded,
+      baseScoreAdded: scoreAdded,
+      scoreMultiplier: totalMultiplier,
+      feverMultiplier,
+      isFeverActive,
+      mergeStreak: this.mergeStreak,
+      movements,
+      defusedBombs,
+      explodedBombs,
+      updatedBombs,
+      won: wonThisTurn,
+      gameOver: isOver,
+      spellRecharged,
+      milestoneAchieved,
+      nextRechargeMilestone: this.nextRechargeMilestone,
+      spells: this.getSpellsState()
+    };
   }
 
   saveSnapshot() {
@@ -575,11 +583,12 @@ export class Game2048Logic {
     this.history.push({
       grid: gridCopy,
       score: this.score,
+      won: this.won,
       moveCount: this.moveCount,
       mergeStreak: this.mergeStreak || 0,
       maxMergeStreak: this.maxMergeStreak || 0,
       nextRechargeMilestone: this.nextRechargeMilestone,
-      spells: JSON.parse(JSON.stringify(this.spells))
+      spells: cloneSpells(this.spells)
     });
     if (this.history.length > 25) {
       this.history.shift();
@@ -623,7 +632,7 @@ export class Game2048Logic {
 
   getSpellsState() {
     return {
-      spells: JSON.parse(JSON.stringify(this.spells)),
+      spells: cloneSpells(this.spells),
       nextMilestone: this.nextRechargeMilestone,
       maxUses: this.maxSpellUses
     };
@@ -658,6 +667,7 @@ export class Game2048Logic {
     this.spells.undo.ready = false;
     this.grid = previous.grid;
     this.score = previous.score;
+    this.won = !!previous.won;
     this.moveCount = previous.moveCount;
     this.mergeStreak = previous.mergeStreak || 0;
     this.maxMergeStreak = previous.maxMergeStreak || this.maxMergeStreak || 0;
@@ -683,12 +693,12 @@ export class Game2048Logic {
   }
 
   swapTiles(posA, posB) {
-    if (!this.canSwap()) return false;
-    if (posA.l === posB.l && posA.r === posB.r && posA.c === posB.c) return false;
+    if (!this.canSwap()) return { success: false };
+    if (posA.l === posB.l && posA.r === posB.r && posA.c === posB.c) return { success: false };
 
     const tileA = this.grid[posA.l]?.[posA.r]?.[posA.c];
     const tileB = this.grid[posB.l]?.[posB.r]?.[posB.c];
-    if (!tileA || !tileB) return false;
+    if (!tileA || !tileB) return { success: false };
 
     this.saveSnapshot();
 
@@ -709,9 +719,9 @@ export class Game2048Logic {
   }
 
   destroyTile(pos) {
-    if (!this.canDestroy()) return false;
+    if (!this.canDestroy()) return { success: false };
     const tile = this.grid[pos.l]?.[pos.r]?.[pos.c];
-    if (!tile) return false;
+    if (!tile) return { success: false };
 
     this.saveSnapshot();
 
@@ -729,22 +739,9 @@ export class Game2048Logic {
   }
 
   simulateMove(direction, sourceGrid = null, trackMovements = true) {
-    const vectors = {
-      up:        { l: 0,  r: -1, c: 0 },
-      down:      { l: 0,  r: 1,  c: 0 },
-      left:      { l: 0,  r: 0,  c: -1 },
-      right:     { l: 0,  r: 0,  c: 1 },
-      layerUp:   { l: 1,  r: 0,  c: 0 },
-      layerDown: { l: -1, r: 0,  c: 0 }
-    };
-
-    const vector = vectors[direction];
-    if (!vector) return { moved: false };
-    if (this.mode === '4x4' && vector.l !== 0) return { moved: false };
-
-    const layerIndices = vector.l === 1 ? (INDICES_CACHE[this.layers]?.reverse || [0]) : (INDICES_CACHE[this.layers]?.forward || [0]);
-    const rowIndices = vector.r === 1 ? (INDICES_CACHE[this.rows]?.reverse || [0]) : (INDICES_CACHE[this.rows]?.forward || [0]);
-    const colIndices = vector.c === 1 ? (INDICES_CACHE[this.cols]?.reverse || [0]) : (INDICES_CACHE[this.cols]?.forward || [0]);
+    const axes = this._getAxesForDirection(direction);
+    if (!axes) return { moved: false };
+    const { vector, layerIndices, rowIndices, colIndices } = axes;
 
     let moved = false;
     let scoreAdded = 0;
@@ -783,11 +780,7 @@ export class Game2048Logic {
 
           if (canMerge) {
             const prevOrigPos = targetTileSim._origPos || { l: nextL, r: nextR, c: nextC };
-            let newValue;
-            if (tile.isWildcard && targetTileSim.isWildcard) newValue = 16;
-            else if (tile.isWildcard) newValue = targetTileSim.value * 2;
-            else if (targetTileSim.isWildcard) newValue = tile.value * 2;
-            else newValue = targetTileSim.value * 2;
+            const newValue = this._resolveMergedValue(tile, targetTileSim);
             scoreAdded += newValue;
             mergedGrid[nextL][nextR][nextC] = true;
             newGrid[nextL][nextR][nextC] = { ...tile, value: newValue, isWildcard: false, _origPos: prevOrigPos };
@@ -844,8 +837,8 @@ export class Game2048Logic {
           if (!cell) {
             emptyCount++;
           } else {
-            const val = cell.value;
-            const logVal = Math.log2(val);
+            const val = cell.isWildcard || cell.value <= 0 ? 16 : cell.value;
+            const logVal = safeCellLogVal(cell);
             if (val > maxTile) {
               maxTile = val;
               maxTileL = l;
@@ -861,13 +854,13 @@ export class Game2048Logic {
             }
 
             if (c < this.cols - 1 && grid[l][r][c + 1]) {
-              smoothness -= Math.abs(logVal - Math.log2(grid[l][r][c + 1].value));
+              smoothness -= Math.abs(logVal - safeCellLogVal(grid[l][r][c + 1]));
             }
             if (r < this.rows - 1 && grid[l][r + 1][c]) {
-              smoothness -= Math.abs(logVal - Math.log2(grid[l][r + 1][c].value));
+              smoothness -= Math.abs(logVal - safeCellLogVal(grid[l][r + 1][c]));
             }
             if (this.mode === '3x3x3' && l < this.layers - 1 && grid[l + 1][r][c]) {
-              smoothness -= Math.abs(logVal - Math.log2(grid[l + 1][r][c].value));
+              smoothness -= Math.abs(logVal - safeCellLogVal(grid[l + 1][r][c]));
             }
           }
         }
@@ -880,8 +873,8 @@ export class Game2048Logic {
       for (let r = 0; r < this.rows; r++) {
         let diffInc = 0, diffDec = 0;
         for (let c = 0; c < this.cols - 1; c++) {
-          const v1 = grid[l][r][c] ? Math.log2(grid[l][r][c].value) : 0;
-          const v2 = grid[l][r][c + 1] ? Math.log2(grid[l][r][c + 1].value) : 0;
+          const v1 = safeCellLogVal(grid[l][r][c]);
+          const v2 = safeCellLogVal(grid[l][r][c + 1]);
           if (v1 > v2) diffDec += (v1 - v2);
           else diffInc += (v2 - v1);
         }
@@ -890,8 +883,8 @@ export class Game2048Logic {
       for (let c = 0; c < this.cols; c++) {
         let diffInc = 0, diffDec = 0;
         for (let r = 0; r < this.rows - 1; r++) {
-          const v1 = grid[l][r][c] ? Math.log2(grid[l][r][c].value) : 0;
-          const v2 = grid[l][r + 1][c] ? Math.log2(grid[l][r + 1][c].value) : 0;
+          const v1 = safeCellLogVal(grid[l][r][c]);
+          const v2 = safeCellLogVal(grid[l][r + 1][c]);
           if (v1 > v2) diffDec += (v1 - v2);
           else diffInc += (v2 - v1);
         }

@@ -3,11 +3,17 @@ import { textureManager } from './textureManager.js';
 import gsap from 'gsap';
 
 const MAX_PARTICLES = 128;
+const NEON_PALETTE = [0xff007f, 0x00f0ff, 0xffd700, 0x7928ca, 0x00ff88];
 
 export class ParticleSystem {
   constructor(scene) {
     this.scene = scene;
     this.isHyperNeon = false;
+    this._shakeTimeline = null;
+    this._shakeOrigPos = new THREE.Vector3();
+    this._baseColor = new THREE.Color();
+    this.dummy = new THREE.Object3D();
+    this.tempColor = new THREE.Color();
 
     // Shared geometry for particles
     this.sharedGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
@@ -18,16 +24,17 @@ export class ParticleSystem {
 
     // Zero-allocation InstancedMesh for ALL particles
     this.instancedMesh = new THREE.InstancedMesh(this.sharedGeo, this.sharedMat, MAX_PARTICLES);
+    this.instancedMesh.frustumCulled = false; // Prevent vanishing when camera frustum leaves (0,0,0)
     this.instancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.instancedMesh.setColorAt(0, new THREE.Color(0xffffff)); // initialize color buffer
+    this.tempColor.setHex(0xffffff);
+    this.instancedMesh.setColorAt(0, this.tempColor); // initialize color buffer
     this.instancedMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
 
     // Initial state: all particles hidden at scale 0
-    const dummy = new THREE.Object3D();
-    dummy.scale.set(0, 0, 0);
-    dummy.updateMatrix();
+    this.dummy.scale.set(0, 0, 0);
+    this.dummy.updateMatrix();
     for (let i = 0; i < MAX_PARTICLES; i++) {
-      this.instancedMesh.setMatrixAt(i, dummy.matrix);
+      this.instancedMesh.setMatrixAt(i, this.dummy.matrix);
     }
     this.instancedMesh.instanceMatrix.needsUpdate = true;
     this.scene.add(this.instancedMesh);
@@ -51,8 +58,6 @@ export class ParticleSystem {
     this.age = new Float32Array(MAX_PARTICLES);
     this.maxAge = new Float32Array(MAX_PARTICLES);
 
-    this.dummy = new THREE.Object3D();
-    this.tempColor = new THREE.Color();
     this.activeCount = 0;
   }
 
@@ -61,16 +66,20 @@ export class ParticleSystem {
   }
 
   burst(x, y, z, valueOrHex = 4) {
-    let baseColor = null;
-    if (typeof valueOrHex === 'number' && valueOrHex > 65536) {
-      baseColor = new THREE.Color(valueOrHex);
+    // Tile values are exact powers of 2 (2..131072) or 0; hex colors like 0x00f0ff (61695) are not powers of 2
+    const isTileValue = typeof valueOrHex === 'number' &&
+      valueOrHex >= 0 &&
+      valueOrHex <= 131072 &&
+      (valueOrHex === 0 || (Number.isInteger(valueOrHex) && (valueOrHex & (valueOrHex - 1)) === 0));
+
+    if (!isTileValue && typeof valueOrHex === 'number') {
+      this._baseColor.setHex(valueOrHex);
     } else {
       const style = textureManager ? textureManager.getStyle(valueOrHex) : null;
       const colorVal = style ? (style.emissive && style.emissive !== '#000000' ? style.emissive : (style.bg || style.color || 0xffffff)) : 0xffffff;
-      baseColor = new THREE.Color(colorVal);
+      this._baseColor.set(colorVal);
     }
     const count = this.isHyperNeon ? 36 : 20;
-    const neonPalette = [0xff007f, 0x00f0ff, 0xffd700, 0x7928ca, 0x00ff88];
 
     let spawned = 0;
     for (let i = 0; i < MAX_PARTICLES && spawned < count; i++) {
@@ -98,9 +107,9 @@ export class ParticleSystem {
         this.velZ[i] = Math.sin(angle) * speed;
 
         if (this.isHyperNeon) {
-          this.tempColor.setHex(neonPalette[Math.floor(Math.random() * neonPalette.length)]);
+          this.tempColor.setHex(NEON_PALETTE[Math.floor(Math.random() * NEON_PALETTE.length)]);
         } else {
-          this.tempColor.copy(baseColor);
+          this.tempColor.copy(this._baseColor);
         }
         this.instancedMesh.setColorAt(i, this.tempColor);
 
@@ -115,9 +124,11 @@ export class ParticleSystem {
       }
     }
 
-    this.activeCount += spawned;
-    this.instancedMesh.instanceColor.needsUpdate = true;
-    this.instancedMesh.instanceMatrix.needsUpdate = true;
+    if (spawned > 0) {
+      this.activeCount += spawned;
+      this.instancedMesh.instanceColor.needsUpdate = true;
+      this.instancedMesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   // Supernova celestial burst with shockwave particles and camera shake
@@ -143,10 +154,13 @@ export class ParticleSystem {
       prevTimeline.progress(1);
       prevTimeline.kill();
     }
-    const originalPos = camera.position.clone();
+    this._shakeOrigPos.copy(camera.position);
+    const ox = this._shakeOrigPos.x;
+    const oy = this._shakeOrigPos.y;
+    const oz = this._shakeOrigPos.z;
     const timeline = gsap.timeline({
       onComplete: () => {
-        camera.position.copy(originalPos);
+        camera.position.set(ox, oy, oz);
         if (this._shakeTimeline === timeline) {
           this._shakeTimeline = null;
         }
@@ -159,18 +173,18 @@ export class ParticleSystem {
       const offsetY = (Math.random() - 0.5) * intensity;
       const offsetZ = (Math.random() - 0.5) * intensity;
       timeline.to(camera.position, {
-        x: originalPos.x + offsetX,
-        y: originalPos.y + offsetY,
-        z: originalPos.z + offsetZ,
+        x: ox + offsetX,
+        y: oy + offsetY,
+        z: oz + offsetZ,
         duration: 0.04,
         ease: 'power1.inOut'
       });
     }
 
     timeline.to(camera.position, {
-      x: originalPos.x,
-      y: originalPos.y,
-      z: originalPos.z,
+      x: ox,
+      y: oy,
+      z: oz,
       duration: 0.08,
       ease: 'power2.out'
     });
@@ -234,6 +248,10 @@ export class ParticleSystem {
   }
 
   dispose() {
+    if (this._shakeTimeline) {
+      this._shakeTimeline.kill();
+      this._shakeTimeline = null;
+    }
     this.clear();
     if (this.instancedMesh && this.instancedMesh.parent) {
       this.instancedMesh.parent.remove(this.instancedMesh);

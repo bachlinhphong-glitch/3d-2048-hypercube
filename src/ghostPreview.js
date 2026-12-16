@@ -1,33 +1,53 @@
 import * as THREE from 'three';
-import { getGridPosition, getTileDimensions } from './board.js';
+import { getGridPosition, getTileDimensions, getBoardMode } from './board.js';
+
+const DIR_CODE_MAP = {
+  ArrowUp: 'up', KeyW: 'up',
+  ArrowDown: 'down', KeyS: 'down',
+  ArrowLeft: 'left', KeyA: 'left',
+  ArrowRight: 'right', KeyD: 'right',
+  KeyE: 'layerUp', KeyQ: 'layerDown',
+};
 
 /**
  * GhostPreview — renders transparent dashed-edge "ghost" tiles
  * at predicted destination positions after a simulated move.
- *
- * Usage:
- *   const ghost = new GhostPreview(scene, gameLogic);
- *   ghost.showGhost('left');
- *   ghost.hideGhost();
  */
 export class GhostPreview {
-  constructor(scene, gameLogic) {
+  constructor(scene, gameLogic, gameApp = null) {
     this.scene = scene;
     this.gameLogic = gameLogic;
+    this.gameApp = gameApp;
     this.ghostMeshes = [];
     this._shiftHeld = false;
-    this._pendingDir = null;
+    this._edgesCache = new Map();
+    this._slideMat = new THREE.LineDashedMaterial({
+      color: 0x00f0ff,
+      transparent: true,
+      opacity: 0.35,
+      dashSize: 0.18,
+      gapSize: 0.10,
+      linewidth: 1,
+    });
+    this._mergeMat = new THREE.LineDashedMaterial({
+      color: 0xffd700,
+      transparent: true,
+      opacity: 0.65,
+      dashSize: 0.18,
+      gapSize: 0.10,
+      linewidth: 1,
+    });
 
     // Track shift key for Shift+direction ghost preview
     this._onKeyDown = (e) => {
-      if (this.gameApp && this.gameApp.isAnyModalOpen && this.gameApp.isAnyModalOpen()) return;
-      if (this.gameApp && this.gameApp.gameLogic && this.gameApp.gameLogic.gameOver) return;
+      if (e.repeat) return;
+      const app = this.gameApp || (typeof window !== 'undefined' ? window.gameApp : null);
+      if (app?.isAnyModalOpen?.() || app?.gameLogic?.gameOver || this.gameLogic?.gameOver) return;
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         this._shiftHeld = true;
       }
-      if (this._shiftHeld && this._dirFromCode(e.code)) {
-        const dir = this._dirFromCode(e.code);
-        this._pendingDir = dir;
+      const dir = this._dirFromCode(e.code);
+      if (this._shiftHeld && dir) {
         this.showGhost(dir);
       }
     };
@@ -35,22 +55,32 @@ export class GhostPreview {
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         this._shiftHeld = false;
         this.hideGhost();
-        this._pendingDir = null;
       }
+    };
+    this._onBlur = () => {
+      this._shiftHeld = false;
+      this.hideGhost();
     };
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
+    window.addEventListener('blur', this._onBlur);
   }
 
   _dirFromCode(code) {
-    const map = {
-      ArrowUp: 'up', KeyW: 'up',
-      ArrowDown: 'down', KeyS: 'down',
-      ArrowLeft: 'left', KeyA: 'left',
-      ArrowRight: 'right', KeyD: 'right',
-      KeyE: 'layerUp', KeyQ: 'layerDown',
-    };
-    return map[code] || null;
+    return DIR_CODE_MAP[code] || null;
+  }
+
+  _getEdgesGeo() {
+    const mode = getBoardMode();
+    if (this._edgesCache.has(mode)) return this._edgesCache.get(mode);
+    const { size, height } = getTileDimensions();
+    const boxGeo = new THREE.BoxGeometry(size * 0.98, height * 0.98, size * 0.98);
+    const edgesGeo = new THREE.EdgesGeometry(boxGeo);
+    boxGeo.dispose();
+    const probe = new THREE.LineSegments(edgesGeo, this._slideMat);
+    probe.computeLineDistances();
+    this._edgesCache.set(mode, edgesGeo);
+    return edgesGeo;
   }
 
   showGhost(direction) {
@@ -62,67 +92,49 @@ export class GhostPreview {
     const { movements } = sim;
     if (!movements || movements.length === 0) return;
 
-    // Build a set of merge destination positions for colour coding
     const mergeDestSet = new Set();
     if (sim.merges) {
-      sim.merges.forEach(m => {
-        // merges have .to or .from1 / .from2 depending on version
+      for (let i = 0; i < sim.merges.length; i++) {
+        const m = sim.merges[i];
         if (m.to) mergeDestSet.add(`${m.to.l},${m.to.r},${m.to.c}`);
-        else if (m.from1) mergeDestSet.add(`${m.from1.l},${m.from1.r},${m.from1.c}`);
-      });
+      }
     }
 
-    // Also mark isMerge destinations from movements
-    movements.forEach(m => {
-      if (m.isMerge) mergeDestSet.add(`${m.to.l},${m.to.r},${m.to.c}`);
-    });
+    const edgesGeo = this._getEdgesGeo();
+    const shownDestSet = new Set();
 
-    const { size, height } = getTileDimensions();
-    const boxGeo = new THREE.BoxGeometry(size * 0.98, height * 0.98, size * 0.98);
-    const edgesGeo = new THREE.EdgesGeometry(boxGeo);
-    boxGeo.dispose();
-    this.activeEdgesGeo = edgesGeo;
-
-    movements.forEach(m => {
+    for (let i = 0; i < movements.length; i++) {
+      const m = movements[i];
       const key = `${m.to.l},${m.to.r},${m.to.c}`;
+      if (shownDestSet.has(key)) continue;
+      shownDestSet.add(key);
+
       const isMerge = mergeDestSet.has(key);
-
-      const mat = new THREE.LineDashedMaterial({
-        color: isMerge ? 0xffd700 : 0x00f0ff,
-        transparent: true,
-        opacity: isMerge ? 0.65 : 0.35,
-        dashSize: 0.18,
-        gapSize: 0.10,
-        linewidth: 1,
-      });
-
-      const lines = new THREE.LineSegments(edgesGeo, mat);
-      lines.computeLineDistances();
-
+      const lines = new THREE.LineSegments(edgesGeo, isMerge ? this._mergeMat : this._slideMat);
       const pos = getGridPosition(m.to.l, m.to.r, m.to.c);
       lines.position.set(pos.x, pos.y, pos.z);
       lines.userData.isGhost = true;
 
       this.scene.add(lines);
       this.ghostMeshes.push(lines);
-    });
+    }
   }
 
   hideGhost() {
-    this.ghostMeshes.forEach(m => {
-      this.scene.remove(m);
-      if (m.material) m.material.dispose();
-    });
-    this.ghostMeshes = [];
-    if (this.activeEdgesGeo) {
-      this.activeEdgesGeo.dispose();
-      this.activeEdgesGeo = null;
+    for (let i = 0; i < this.ghostMeshes.length; i++) {
+      this.scene.remove(this.ghostMeshes[i]);
     }
+    this.ghostMeshes.length = 0;
   }
 
   dispose() {
     this.hideGhost();
+    this._edgesCache.forEach(geo => geo.dispose());
+    this._edgesCache.clear();
+    this._slideMat.dispose();
+    this._mergeMat.dispose();
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
+    window.removeEventListener('blur', this._onBlur);
   }
 }

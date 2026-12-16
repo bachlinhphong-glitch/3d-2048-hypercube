@@ -16,10 +16,6 @@ export function setLayerSpacingMultiplier(mult) {
   layerSpacingMultiplier = mult;
 }
 
-export function getLayerSpacingMultiplier() {
-  return layerSpacingMultiplier;
-}
-
 export function getTileDimensions() {
   if (currentMode === '3x3x3') {
     return { size: 1.4, height: 1.4 };
@@ -56,21 +52,40 @@ export class Board {
   setTheme(themeName) {
     if (this.theme === themeName) return;
     this.theme = themeName;
-    this.setMode(this.mode);
+    if (this.mode === '4x4') {
+      this.setMode(this.mode);
+    }
+  }
+
+  _clearBoardChildren() {
+    const disposedGeos = new Set();
+    const disposedMats = new Set();
+    while (this.group.children.length > 0) {
+      const child = this.group.children[0];
+      this.group.remove(child);
+      if (child.geometry && !disposedGeos.has(child.geometry)) {
+        disposedGeos.add(child.geometry);
+        child.geometry.dispose();
+      }
+      if (child.material) {
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach(m => {
+          if (m && !disposedMats.has(m)) {
+            disposedMats.add(m);
+            m.dispose?.();
+          }
+        });
+      }
+    }
+    this.layerPlanes = [];
+    this.layerCages = [];
+    this.outerLines = null;
   }
 
   setMode(mode) {
     this.mode = mode;
     setBoardMode(mode);
-    while (this.group.children.length > 0) {
-      const child = this.group.children[0];
-      this.group.remove(child);
-      if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
-        else child.material.dispose();
-      }
-    }
+    this._clearBoardChildren();
     this.createBoard();
   }
 
@@ -82,150 +97,115 @@ export class Board {
     }
   }
 
-  createClassic4x4Board() {
-    const isLight = this.theme === 'gentle_light' || this.theme === 'zen_clay';
-    const isDark = this.theme === 'gentle_dark' || this.theme === 'modern_slate';
-
-    const baseWidth = 8.0;
-    const baseDepth = 8.0;
-    const baseHeight = 0.5;
-    const baseGeo = new RoundedBoxGeometry(baseWidth, baseHeight, baseDepth, 1, 0.25);
-
-    let baseColor = 0x1a212d;
-    let baseRoughness = 0.45;
-    let baseMetalness = 0.3;
-    let rimColor = 0x263143;
-    let rimRoughness = 0.35;
-    let rimMetalness = 0.45;
-    let slotColor = 0x0f131a;
-    let slotRoughness = 0.75;
-    let slotBorderColor = 0x242d3d;
-
+  _getClassicBoardPalette(isLight, isDark) {
     if (isLight) {
-      baseColor = 0xbbada0;      // Iconic 2048 warm taupe clay tray
-      baseRoughness = 0.65;
-      baseMetalness = 0.02;
-      rimColor = 0xa8998b;       // Soft warm taupe beveled border
-      rimRoughness = 0.6;
-      rimMetalness = 0.02;
-      slotColor = 0xcdc1b4;      // Warm sand recessed slot (perfect contrast with #eee4da & #ede0c8)
-      slotRoughness = 0.8;
-      slotBorderColor = 0xbaa99c; // Subtle separation groove
-    } else if (isDark) {
-      baseColor = 0x272421;      // Warm dark espresso / roasted walnut tray
-      baseRoughness = 0.6;
-      baseMetalness = 0.06;
-      rimColor = 0x332f2b;       // Warm coffee beveled frame
-      rimRoughness = 0.5;
-      rimMetalness = 0.08;
-      slotColor = 0x1b1917;      // Deep warm peat / espresso recessed slot
-      slotRoughness = 0.75;
-      slotBorderColor = 0x24201d; // Subtle warm seam line
+      return {
+        baseColor: 0xbbada0, baseRoughness: 0.65, baseMetalness: 0.02,
+        rimColor: 0xa8998b, rimRoughness: 0.6, rimMetalness: 0.02,
+        slotColor: 0xcdc1b4, slotRoughness: 0.8, slotMetalness: 0.0,
+        slotBorderColor: 0xbaa99c, slotBorderMetalness: 0.02
+      };
     }
-
-    const baseMat = new THREE.MeshStandardMaterial({
-      color: baseColor,
-      roughness: baseRoughness,
-      metalness: baseMetalness
-    });
-    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-    baseMesh.position.y = -baseHeight / 2;
-    this.group.add(baseMesh);
-
-    // Ethereal Cosmic Gravity Field Disc (Lồng giam trọng lực phát sáng vũ trụ)
-    if (!isLight && !isDark) {
-      const fieldGeo = new THREE.RingGeometry(0.1, 7.6, 48);
-      const fieldMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.18,
-        side: THREE.DoubleSide
-      });
-      const fieldMesh = new THREE.Mesh(fieldGeo, fieldMat);
-      fieldMesh.rotation.x = Math.PI / 2;
-      fieldMesh.position.y = -baseHeight - 0.06;
-      this.group.add(fieldMesh);
-
-      const ringGeo = new THREE.TorusGeometry(7.8, 0.04, 8, 48);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: 0x818cf8,
-        transparent: true,
-        opacity: 0.45
-      });
-      const outerContainment = new THREE.Mesh(ringGeo, ringMat);
-      outerContainment.rotation.x = Math.PI / 2;
-      outerContainment.position.y = -baseHeight - 0.05;
-      this.group.add(outerContainment);
+    if (isDark) {
+      return {
+        baseColor: 0x272421, baseRoughness: 0.6, baseMetalness: 0.06,
+        rimColor: 0x332f2b, rimRoughness: 0.5, rimMetalness: 0.08,
+        slotColor: 0x1b1917, slotRoughness: 0.75, slotMetalness: 0.04,
+        slotBorderColor: 0x24201d, slotBorderMetalness: 0.06
+      };
     }
+    return {
+      baseColor: 0x1a212d, baseRoughness: 0.45, baseMetalness: 0.3,
+      rimColor: 0x263143, rimRoughness: 0.35, rimMetalness: 0.45,
+      slotColor: 0x0f131a, slotRoughness: 0.75, slotMetalness: 0.2,
+      slotBorderColor: 0x242d3d, slotBorderMetalness: 0.35
+    };
+  }
 
-    // Beveled frame rims
+  _addClassicBoardRims(baseWidth, baseDepth, pal) {
     const rimThickness = 0.22;
     const rimHeight = 0.25;
     const rimMat = new THREE.MeshStandardMaterial({
-      color: rimColor,
-      roughness: rimRoughness,
-      metalness: rimMetalness
+      color: pal.rimColor, roughness: pal.rimRoughness, metalness: pal.rimMetalness
     });
-
     const rimLength = baseWidth - 0.1;
     const nsGeo = new RoundedBoxGeometry(rimLength, rimHeight, rimThickness, 1, 0.06);
+    const ewGeo = new RoundedBoxGeometry(rimThickness, rimHeight, rimLength, 1, 0.06);
+
     const northRim = new THREE.Mesh(nsGeo, rimMat);
     northRim.position.set(0, rimHeight / 2, -(baseDepth / 2 - rimThickness / 2));
-    this.group.add(northRim);
-
     const southRim = new THREE.Mesh(nsGeo, rimMat);
     southRim.position.set(0, rimHeight / 2, baseDepth / 2 - rimThickness / 2);
-    this.group.add(southRim);
-
-    const ewGeo = new RoundedBoxGeometry(rimThickness, rimHeight, rimLength, 1, 0.06);
     const eastRim = new THREE.Mesh(ewGeo, rimMat);
     eastRim.position.set(baseWidth / 2 - rimThickness / 2, rimHeight / 2, 0);
-    this.group.add(eastRim);
-
     const westRim = new THREE.Mesh(ewGeo, rimMat);
     westRim.position.set(-(baseWidth / 2 - rimThickness / 2), rimHeight / 2, 0);
-    this.group.add(westRim);
+    this.group.add(northRim, southRim, eastRim, westRim);
+  }
 
-    // 16 Recessed Cell Slots with InstancedMesh
+  _addClassicBoardSlots(pal) {
     const slotGeo = new RoundedBoxGeometry(1.65, 0.08, 1.65, 1, 0.12);
     const slotMat = new THREE.MeshStandardMaterial({
-      color: slotColor,
-      roughness: slotRoughness,
-      metalness: isLight ? 0.0 : (isDark ? 0.04 : 0.2)
+      color: pal.slotColor, roughness: pal.slotRoughness, metalness: pal.slotMetalness
     });
-
     const slotBorderGeo = new THREE.BoxGeometry(1.68, 0.02, 1.68);
     const slotBorderMat = new THREE.MeshStandardMaterial({
-      color: slotBorderColor,
-      roughness: 0.5,
-      metalness: isLight ? 0.02 : (isDark ? 0.06 : 0.35)
+      color: pal.slotBorderColor, roughness: 0.5, metalness: pal.slotBorderMetalness
     });
 
-    const totalCells = 16;
-    const borderInstanced = new THREE.InstancedMesh(slotBorderGeo, slotBorderMat, totalCells);
-    const slotInstanced = new THREE.InstancedMesh(slotGeo, slotMat, totalCells);
-
+    const borderInstanced = new THREE.InstancedMesh(slotBorderGeo, slotBorderMat, 16);
+    const slotInstanced = new THREE.InstancedMesh(slotGeo, slotMat, 16);
     const dummy = new THREE.Object3D();
     let idx = 0;
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
         const { x, z } = getGridPosition(0, r, c);
-
         dummy.position.set(x, 0.01, z);
         dummy.updateMatrix();
         borderInstanced.setMatrixAt(idx, dummy.matrix);
-
         dummy.position.set(x, 0.03, z);
         dummy.updateMatrix();
         slotInstanced.setMatrixAt(idx, dummy.matrix);
-
         idx++;
       }
     }
     borderInstanced.instanceMatrix.needsUpdate = true;
     slotInstanced.instanceMatrix.needsUpdate = true;
-    this.group.add(borderInstanced);
-    this.group.add(slotInstanced);
+    this.group.add(borderInstanced, slotInstanced);
+  }
+
+  createClassic4x4Board() {
+    const isLight = this.theme === 'gentle_light';
+    const isDark = this.theme === 'gentle_dark';
+    const pal = this._getClassicBoardPalette(isLight, isDark);
+
+    const baseWidth = 8.0, baseDepth = 8.0, baseHeight = 0.5;
+    const baseGeo = new RoundedBoxGeometry(baseWidth, baseHeight, baseDepth, 1, 0.25);
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: pal.baseColor, roughness: pal.baseRoughness, metalness: pal.baseMetalness
+    });
+    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+    baseMesh.position.y = -baseHeight / 2;
+    this.group.add(baseMesh);
+
+    if (!isLight && !isDark) {
+      const fieldMesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.1, 7.6, 48),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.18, side: THREE.DoubleSide })
+      );
+      fieldMesh.rotation.x = Math.PI / 2;
+      fieldMesh.position.y = -baseHeight - 0.06;
+      const outerContainment = new THREE.Mesh(
+        new THREE.TorusGeometry(7.8, 0.04, 8, 48),
+        new THREE.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.45 })
+      );
+      outerContainment.rotation.x = Math.PI / 2;
+      outerContainment.position.y = -baseHeight - 0.05;
+      this.group.add(fieldMesh, outerContainment);
+    }
+
+    this._addClassicBoardRims(baseWidth, baseDepth, pal);
+    this._addClassicBoardSlots(pal);
   }
 
   createHypercubeBoard() {
@@ -246,6 +226,7 @@ export class Board {
     // 2. Outer Hypercube Wireframe Casing
     const outerBoxGeo = new THREE.BoxGeometry(cubeSpan, cubeSpan, cubeSpan);
     const outerEdges = new THREE.EdgesGeometry(outerBoxGeo);
+    outerBoxGeo.dispose();
     const outerLineMat = new THREE.LineBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
@@ -342,17 +323,6 @@ export class Board {
   }
 
   dispose() {
-    while (this.group.children.length > 0) {
-      const child = this.group.children[0];
-      this.group.remove(child);
-      if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        if (Array.isArray(child.material)) child.material.forEach(m => m.dispose && m.dispose());
-        else if (child.material.dispose) child.material.dispose();
-      }
-    }
-    this.layerPlanes = [];
-    this.layerCages = [];
-    this.outerLines = null;
+    this._clearBoardChildren();
   }
 }

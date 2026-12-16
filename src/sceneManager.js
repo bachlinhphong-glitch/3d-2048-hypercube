@@ -8,6 +8,11 @@ export class SceneManager {
     this.mode = '4x4';
     this.theme = 'cat_moon'; // 'cat_moon', 'elmo_fire', 'patrick_space', 'galaxy', etc.
     this.backgroundCache = new Map();
+    this._lights = [];
+    this._envMapTarget = null;
+    this.isBossCamera = false;
+    this.isCameraLocked = false;
+    this._cachedIsMobilePortrait = this.isMobilePortrait();
 
     // Balanced isometric perspective (~46-48 deg tilt) ensuring 100% crystal-clear top face readability
     this.defaultCamPos4x4 = new THREE.Vector3(0, 11.6, 10.4);
@@ -23,7 +28,6 @@ export class SceneManager {
 
     this.defaultTargetMobile3x3 = new THREE.Vector3(0, 1.2, -0.2);
     this.defaultCamPosMobile3x3 = new THREE.Vector3(5.4, 11.6, 12.0);
-    this._scratchVec = new THREE.Vector3();
     this.camImpulseOffset = new THREE.Vector3();
 
     this.initScene();
@@ -39,18 +43,23 @@ export class SceneManager {
     this.setGraphicsQuality(savedGraphics);
     this.handleResize();
 
-    window.addEventListener('resize', () => this.handleResize());
+    this._onResize = () => {
+      if (this._resizeTimer) clearTimeout(this._resizeTimer);
+      this.handleResize();
+      this._resizeTimer = setTimeout(() => this.handleResize(), 120);
+    };
+    window.addEventListener('resize', this._onResize);
   }
 
   isMobilePortrait() {
-    const width = this.container.clientWidth || window.innerWidth;
-    const height = this.container.clientHeight || window.innerHeight;
-    return (width / height) < 0.78;
+    const width = (this.container && this.container.clientWidth) || window.innerWidth || 800;
+    const height = (this.container && this.container.clientHeight) || window.innerHeight || 600;
+    return (width / Math.max(1, height)) < 0.78;
   }
 
   getDefaultTarget() {
     const is3D = this.mode === '3x3x3';
-    if (this.isMobilePortrait()) {
+    if (this._cachedIsMobilePortrait) {
       // Elevate the board on mobile portrait by targeting slightly in front (+Z),
       // creating generous ~100px clear margin above the bottom hint text and spell buttons.
       return is3D ? this.defaultTargetMobile3x3 : this.defaultTargetMobile4x4;
@@ -60,7 +69,7 @@ export class SceneManager {
 
   getDefaultCamPos(preset = 1) {
     const is3D = this.mode === '3x3x3';
-    const mobile = this.isMobilePortrait();
+    const mobile = this._cachedIsMobilePortrait;
 
     if (preset === 2 || preset === 'top') {
       return is3D 
@@ -143,21 +152,25 @@ export class SceneManager {
     this.isContextLost = false;
 
     // WebGL Context Restoration for mobile OOM recovery & dual-GPU switching
-    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    this._onContextLost = (e) => {
       e.preventDefault();
       console.warn('⚠️ WebGL Context Lost! Pausing rendering and preparing recovery...');
       this.isContextLost = true;
-    }, false);
-
-    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+    };
+    this._onContextRestored = () => {
       console.log('✅ WebGL Context Restored! Rebuilding 3D pipeline & textures...');
       this.isContextLost = false;
+      this.backgroundCache.forEach(tex => tex?.dispose?.());
+      this.backgroundCache.clear();
       this.initEnvironmentMap();
       this.initLights();
+      this.setTheme(this.theme);
       if (window.gameApp && typeof window.gameApp.handleContextRestored === 'function') {
         window.gameApp.handleContextRestored();
       }
-    }, false);
+    };
+    this.renderer.domElement.addEventListener('webglcontextlost', this._onContextLost, false);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this._onContextRestored, false);
 
     if (this.container) {
       this.container.appendChild(this.renderer.domElement);
@@ -243,47 +256,46 @@ export class SceneManager {
     ctx.fillStyle = rimLight;
     ctx.fillRect(0, 20, 240, 160);
 
+    if (this._envMapTarget) {
+      this._envMapTarget.dispose();
+      this._envMapTarget = null;
+    }
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    const envMap = pmremGenerator.fromEquirectangular(texture).texture;
+    this._envMapTarget = pmremGenerator.fromEquirectangular(texture);
+    const envMap = this._envMapTarget.texture;
     pmremGenerator.dispose();
     texture.dispose();
 
     this.scene.environment = envMap;
   }
 
-  requestShadowUpdate() {
-    // No-op: shadows disabled for maximum performance
-  }
-
   initLights() {
+    for (let i = 0; i < this._lights.length; i++) {
+      this.scene.remove(this._lights[i]);
+      this._lights[i].dispose?.();
+    }
+    this._lights = [];
+
     // Ambient light with natural indigo sky tint
     this.ambientLight = new THREE.AmbientLight(0xdbeafe, 0.85);
-    this.scene.add(this.ambientLight);
-
     // Directional light without shadow overhead
     this.sunLight = new THREE.DirectionalLight(0xfff7ed, 1.6);
     this.sunLight.position.set(8.5, 18, 8.5);
-    this.scene.add(this.sunLight);
-
     // Crisp rim backlight for dramatic edge bevel highlights
     this.rimLight = new THREE.DirectionalLight(0x38bdf8, 1.0);
     this.rimLight.position.set(-10, 14, -10);
-    this.scene.add(this.rimLight);
-
     // Subtle warm ground fill
     this.fillLight = new THREE.DirectionalLight(0xfef08a, 0.4);
     this.fillLight.position.set(6, -4, -6);
-    this.scene.add(this.fillLight);
-
     // Dynamic Colored PointLights for Hyper Neon Theme
     this.pointLight1 = new THREE.PointLight(0xff007f, 0, 18);
     this.pointLight1.position.set(4, 6, 4);
-    this.scene.add(this.pointLight1);
-
     this.pointLight2 = new THREE.PointLight(0x00f0ff, 0, 18);
     this.pointLight2.position.set(-4, 6, -4);
-    this.scene.add(this.pointLight2);
+
+    this._lights.push(this.ambientLight, this.sunLight, this.rimLight, this.fillLight, this.pointLight1, this.pointLight2);
+    this._lights.forEach(light => this.scene.add(light));
   }
 
   initThemeDecorations() {
@@ -332,18 +344,6 @@ export class SceneManager {
     this.starfield = new THREE.Points(starGeo, starMat);
     this.starfield.visible = true;
     this.scene.add(this.starfield);
-
-    // 3. Floating Atmospheric Dust Particles (Disabled: Zero fine dust "bụi mịn")
-    this.dustMat = new THREE.PointsMaterial({
-      color: 0x38bdf8,
-      size: 0.14,
-      transparent: true,
-      opacity: 0,
-      visible: false
-    });
-    this.cyberDust = new THREE.Points(new THREE.BufferGeometry(), this.dustMat);
-    this.cyberDust.visible = false;
-    // Note: Never added to this.scene to ensure zero dust particles in space
   }
 
   getBackgroundTexture(themeName) {
@@ -466,265 +466,70 @@ export class SceneManager {
   }
 
   setTheme(themeName) {
-    this.theme = themeName;
+    const normalized = themeName === 'zen_clay' ? 'gentle_light' : themeName === 'modern_slate' ? 'gentle_dark' : themeName;
+    this.theme = normalized;
 
-    const imageThemes = {
-      cat_moon: './assets/backgrounds/cat_moon.webp',
-      elmo_fire: './assets/backgrounds/elmo_fire.webp',
-      patrick_space: './assets/backgrounds/patrick_space.webp'
-    };
-
+    const imageThemes = new Set(['cat_moon', 'elmo_fire', 'patrick_space']);
     let customBg = null;
     try {
-      customBg = localStorage.getItem('3d2048_custom_bg');
+      const rawCustom = localStorage.getItem('3d2048_custom_bg');
+      if (rawCustom && /^data:image\/(?:png|jpe?g|webp|gif|avif|bmp);base64,[A-Za-z0-9+/=]+$/i.test(rawCustom.trim())) {
+        customBg = rawCustom.trim();
+      }
     } catch {}
 
-    if (themeName === 'custom' && customBg) {
+    if (normalized === 'custom' && customBg) {
       this.scene.background = null;
       this.renderer.setClearColor(0x000000, 0);
       this.container.style.backgroundImage = `url("${customBg}")`;
       this.container.style.backgroundSize = 'cover';
       this.container.style.backgroundPosition = 'center';
       this.container.style.backgroundRepeat = 'no-repeat';
-    } else if (imageThemes[themeName]) {
+    } else if (imageThemes.has(normalized)) {
       this.scene.background = this.getBackgroundTexture('galaxy');
       this.renderer.setClearColor(0x060814, 1);
       this.container.style.backgroundColor = '#060814';
-      this.container.style.backgroundImage = `url("${imageThemes[themeName]}")`;
-      this.container.style.backgroundSize = 'cover';
-      this.container.style.backgroundPosition = 'center';
-      this.container.style.backgroundRepeat = 'no-repeat';
+      this.container.style.backgroundImage = '';
     } else {
       this.container.style.backgroundImage = 'none';
-      if (themeName === 'gentle_light' || themeName === 'zen_clay') {
-        this.container.style.backgroundColor = '#f4f0e6';
-        this.renderer.setClearColor(0xf4f0e6, 1);
-      } else if (themeName === 'gentle_dark' || themeName === 'modern_slate') {
-        this.container.style.backgroundColor = '#141311';
-        this.renderer.setClearColor(0x141311, 1);
-      } else {
-        this.container.style.backgroundColor = '#060814';
-        this.renderer.setClearColor(0x060814, 1);
-      }
-      this.scene.background = this.getBackgroundTexture(themeName);
+      const clearMap = { gentle_light: ['#f4f0e6', 0xf4f0e6], gentle_dark: ['#141311', 0x141311] };
+      const [cssBg, hexBg] = clearMap[normalized] || ['#060814', 0x060814];
+      this.container.style.backgroundColor = cssBg;
+      this.renderer.setClearColor(hexBg, 1);
+      this.scene.background = this.getBackgroundTexture(normalized);
     }
 
-    const fogColors = {
-      gentle_light: 0xe8e2d5,
-      gentle_dark: 0x0c0b0a,
-      zen_clay: 0xe8e2d5,
-      modern_slate: 0x0c0b0a,
-      custom: 0x070914,
-      cat_moon: 0x060814,
-      elmo_fire: 0x1f0604,
-      patrick_space: 0x050a14,
-      galaxy: 0x09081a,
-      sunset: 0x3b0a40,
-      aurora: 0x031b24,
-      neon: 0x0a0518,
-      studio: 0x171e28,
-      telemetry: 0x050c12,
-      classic: 0x0d1117
+    const THEME_LIGHTING = {
+      custom:        { fog: 0x070914, amb: [0xffffff, 0.90], sun: [0xfff7ed, 1.60], rim: [0x38bdf8, 1.20], exp: 1.15 },
+      cat_moon:      { fog: 0x060814, amb: [0x93c5fd, 0.90], sun: [0xfef08a, 1.70], rim: [0xa78bfa, 1.20], exp: 1.18 },
+      elmo_fire:     { fog: 0x1f0604, amb: [0xff7675, 0.80], sun: [0xfb923c, 1.90], rim: [0xff3838, 1.50], p1: [0xff5722, 2.0], p2: [0xff9800, 1.6], exp: 1.25 },
+      patrick_space: { fog: 0x050a14, amb: [0x94a3b8, 0.85], sun: [0xf8fafc, 1.65], rim: [0x38bdf8, 1.35], exp: 1.16 },
+      galaxy:        { fog: 0x09081a, stars: true, amb: [0xc4b5fd, 0.95], sun: [0xfff7ed, 1.60], rim: [0x38bdf8, 1.20], exp: 1.18 },
+      sunset:        { fog: 0x3b0a40, stars: true, grid: true, amb: [0xfde047, 0.75], sun: [0xfb923c, 1.80], rim: [0xf43f5e, 1.40], p1: [0xff5722, 1.6], p2: [0xff007f, 1.6], exp: 1.25 },
+      aurora:        { fog: 0x031b24, stars: true, amb: [0x99f6e4, 0.85], sun: [0x67e8f9, 1.55], rim: [0x10b981, 1.35], exp: 1.15 },
+      neon:          { fog: 0x0a0518, grid: true, amb: [0xdbeafe, 0.70], sun: [null, 1.20], rim: [0x00f0ff, null], p1: [0xff007f, 2.4], p2: [0x00f0ff, 2.4], exp: 1.25 },
+      gentle_light:  { fog: 0xe8e2d5, amb: [0xfff8ed, 1.05], sun: [0xffffff, 1.15], rim: [0xf3e8dc, 0.35], exp: 1.00 },
+      gentle_dark:   { fog: 0x0c0b0a, amb: [0xf3ece3, 0.95], sun: [0xfff4e6, 1.40], rim: [0x423c35, 0.60], exp: 1.15 },
+      studio:        { fog: 0x171e28, amb: [0xffffff, 0.95], sun: [0xffffff, 1.50], rim: [0x94a3b8, 0.80], exp: 1.12 },
+      telemetry:     { fog: 0x050c12, amb: [0x00f0ff, 0.65], sun: [null, 1.40], rim: [0x00f0ff, null], exp: 1.05 },
+      classic:       { fog: 0x0d1117, amb: [0xdbeafe, 0.85], sun: [0xfff7ed, 1.60], rim: [0x38bdf8, 1.00], exp: 1.10 }
     };
-    const fogCol = fogColors[themeName] || 0x0d1117;
-    this.scene.fog.color.set(fogCol);
 
-    if (themeName === 'custom') {
-      this.starfield.visible = false;
-      this.neonGrid.visible = false;
-      this.cyberDust.visible = true;
-      this.dustMat.color.set(0x38bdf8);
-      this.ambientLight.color.set(0xffffff);
-      this.ambientLight.intensity = 0.9;
-      this.sunLight.color.set(0xfff7ed);
-      this.sunLight.intensity = 1.6;
-      this.rimLight.color.set(0x38bdf8);
-      this.rimLight.intensity = 1.2;
-      this.pointLight1.intensity = 0;
-      this.pointLight2.intensity = 0;
-      this.renderer.toneMappingExposure = 1.15;
-    } else if (themeName === 'cat_moon') {
-      this.starfield.visible = false;
-      this.neonGrid.visible = false;
-      this.cyberDust.visible = true;
-      this.dustMat.color.set(0xfef08a);
-      this.ambientLight.color.set(0x93c5fd);
-      this.ambientLight.intensity = 0.9;
-      this.sunLight.color.set(0xfef08a);
-      this.sunLight.intensity = 1.7;
-      this.rimLight.color.set(0xa78bfa);
-      this.rimLight.intensity = 1.2;
-      this.pointLight1.intensity = 0;
-      this.pointLight2.intensity = 0;
-      this.renderer.toneMappingExposure = 1.18;
-    } else if (themeName === 'elmo_fire') {
-      this.starfield.visible = false;
-      this.neonGrid.visible = false;
-      this.cyberDust.visible = true;
-      this.dustMat.color.set(0xff7675);
-      this.ambientLight.color.set(0xff7675);
-      this.ambientLight.intensity = 0.8;
-      this.sunLight.color.set(0xfb923c);
-      this.sunLight.intensity = 1.9;
-      this.rimLight.color.set(0xff3838);
-      this.rimLight.intensity = 1.5;
-      this.pointLight1.intensity = 2.0;
-      this.pointLight1.color.set(0xff5722);
-      this.pointLight2.intensity = 1.6;
-      this.pointLight2.color.set(0xff9800);
-      this.renderer.toneMappingExposure = 1.25;
-    } else if (themeName === 'patrick_space') {
-      this.starfield.visible = false;
-      this.neonGrid.visible = false;
-      this.cyberDust.visible = true;
-      this.dustMat.color.set(0x38bdf8);
-      this.ambientLight.color.set(0x94a3b8);
-      this.ambientLight.intensity = 0.85;
-      this.sunLight.color.set(0xf8fafc);
-      this.sunLight.intensity = 1.65;
-      this.rimLight.color.set(0x38bdf8);
-      this.rimLight.intensity = 1.35;
-      this.pointLight1.intensity = 0;
-      this.pointLight2.intensity = 0;
-      this.renderer.toneMappingExposure = 1.16;
-    } else if (themeName === 'galaxy') {
-      this.starfield.visible = true;
-      this.neonGrid.visible = false;
-      this.cyberDust.visible = true;
-      this.dustMat.color.set(0xa78bfa);
-      this.ambientLight.color.set(0xc4b5fd);
-      this.ambientLight.intensity = 0.95;
-      this.sunLight.color.set(0xfff7ed);
-      this.sunLight.intensity = 1.6;
-      this.rimLight.color.set(0x38bdf8);
-      this.rimLight.intensity = 1.2;
-      this.pointLight1.intensity = 0;
-      this.pointLight2.intensity = 0;
-      this.renderer.toneMappingExposure = 1.18;
-    } else if (themeName === 'sunset') {
-      this.starfield.visible = true;
-      this.neonGrid.visible = true;
-      this.cyberDust.visible = true;
-      this.dustMat.color.set(0xfb923c);
-      this.ambientLight.color.set(0xfde047);
-      this.ambientLight.intensity = 0.75;
-      this.sunLight.color.set(0xfb923c);
-      this.sunLight.intensity = 1.8;
-      this.rimLight.color.set(0xf43f5e);
-      this.rimLight.intensity = 1.4;
-      this.pointLight1.intensity = 1.6;
-      this.pointLight1.color.set(0xff5722);
-      this.pointLight2.intensity = 1.6;
-      this.pointLight2.color.set(0xff007f);
-      this.renderer.toneMappingExposure = 1.25;
-    } else if (themeName === 'aurora') {
-      this.starfield.visible = true;
-      this.neonGrid.visible = false;
-      this.cyberDust.visible = true;
-      this.dustMat.color.set(0x34d399);
-      this.ambientLight.color.set(0x99f6e4);
-      this.ambientLight.intensity = 0.85;
-      this.sunLight.color.set(0x67e8f9);
-      this.sunLight.intensity = 1.55;
-      this.rimLight.color.set(0x10b981);
-      this.rimLight.intensity = 1.35;
-      this.pointLight1.intensity = 0;
-      this.pointLight2.intensity = 0;
-      this.renderer.toneMappingExposure = 1.15;
-    } else if (themeName === 'neon') {
-      this.starfield.visible = false;
-      this.neonGrid.visible = true;
-      this.cyberDust.visible = true;
-      this.dustMat.color.set(0x00f0ff);
-      this.pointLight1.intensity = 2.4;
-      this.pointLight1.color.set(0xff007f);
-      this.pointLight2.intensity = 2.4;
-      this.pointLight2.color.set(0x00f0ff);
-      this.ambientLight.color.set(0xdbeafe);
-      this.ambientLight.intensity = 0.7;
-      this.sunLight.intensity = 1.2;
-      this.rimLight.color.set(0x00f0ff);
-      this.renderer.toneMappingExposure = 1.25;
-    } else if (themeName === 'gentle_light' || themeName === 'zen_clay') {
-      this.starfield.visible = false;
-      this.neonGrid.visible = false;
-      this.cyberDust.visible = false;
-      this.ambientLight.color.set(0xfff8ed);
-      this.ambientLight.intensity = 1.05;
-      this.sunLight.color.set(0xffffff);
-      this.sunLight.intensity = 1.15;
-      this.rimLight.color.set(0xf3e8dc);
-      this.rimLight.intensity = 0.35;
-      this.pointLight1.intensity = 0;
-      this.pointLight2.intensity = 0;
-      this.renderer.toneMappingExposure = 1.0;
-    } else if (themeName === 'gentle_dark' || themeName === 'modern_slate') {
-      this.starfield.visible = false;
-      this.neonGrid.visible = false;
-      this.cyberDust.visible = false;
-      this.ambientLight.color.set(0xf3ece3);
-      this.ambientLight.intensity = 0.95;
-      this.sunLight.color.set(0xfff4e6);
-      this.sunLight.intensity = 1.4;
-      this.rimLight.color.set(0x423c35);
-      this.rimLight.intensity = 0.6;
-      this.pointLight1.intensity = 0;
-      this.pointLight2.intensity = 0;
-      this.renderer.toneMappingExposure = 1.15;
-    } else if (themeName === 'studio') {
-      this.starfield.visible = false;
-      this.neonGrid.visible = false;
-      this.cyberDust.visible = false;
-      this.ambientLight.color.set(0xffffff);
-      this.ambientLight.intensity = 0.95;
-      this.sunLight.color.set(0xffffff);
-      this.sunLight.intensity = 1.5;
-      this.rimLight.color.set(0x94a3b8);
-      this.rimLight.intensity = 0.8;
-      this.pointLight1.intensity = 0;
-      this.pointLight2.intensity = 0;
-      this.renderer.toneMappingExposure = 1.12;
-    } else if (themeName === 'telemetry') {
-      this.starfield.visible = false;
-      this.neonGrid.visible = false;
-      this.cyberDust.visible = false;
-      this.ambientLight.color.set(0x00f0ff);
-      this.ambientLight.intensity = 0.65;
-      this.sunLight.intensity = 1.4;
-      this.rimLight.color.set(0x00f0ff);
-      this.pointLight1.intensity = 0;
-      this.pointLight2.intensity = 0;
-      this.renderer.toneMappingExposure = 1.05;
-    } else {
-      // Classic
-      this.starfield.visible = false;
-      this.neonGrid.visible = false;
-      this.cyberDust.visible = false;
-      this.ambientLight.color.set(0xdbeafe);
-      this.ambientLight.intensity = 0.85;
-      this.sunLight.color.set(0xfff7ed);
-      this.sunLight.intensity = 1.6;
-      this.rimLight.color.set(0x38bdf8);
-      this.rimLight.intensity = 1.0;
-      this.pointLight1.intensity = 0;
-      this.pointLight2.intensity = 0;
-      this.renderer.toneMappingExposure = 1.1;
-    }
-  }
-
-  setEclipseMode(enabled) {
-    if (enabled) {
-      document.body.classList.add('eclipse-mode');
-      this.ambientLight.color.set(0x4a0e17);
-      this.ambientLight.intensity = 1.2;
-      this.sunLight.color.set(0xff2200);
-      this.sunLight.intensity = 1.8;
-      this.rimLight.color.set(0xffaa00);
-      this.renderer.toneMappingExposure = 1.35;
-    } else {
-      document.body.classList.remove('eclipse-mode');
-      this.setTheme(this.theme);
-    }
+    const p = THEME_LIGHTING[normalized] || THEME_LIGHTING.classic;
+    this.scene.fog.color.set(p.fog);
+    this.starfield.visible = Boolean(p.stars);
+    this.neonGrid.visible = Boolean(p.grid);
+    this.ambientLight.color.set(p.amb[0]);
+    this.ambientLight.intensity = p.amb[1];
+    if (p.sun[0] !== null) this.sunLight.color.set(p.sun[0]);
+    this.sunLight.intensity = p.sun[1];
+    if (p.rim[0] !== null) this.rimLight.color.set(p.rim[0]);
+    if (p.rim[1] !== null) this.rimLight.intensity = p.rim[1];
+    this.pointLight1.intensity = p.p1 ? p.p1[1] : 0;
+    if (p.p1) this.pointLight1.color.set(p.p1[0]);
+    this.pointLight2.intensity = p.p2 ? p.p2[1] : 0;
+    if (p.p2) this.pointLight2.color.set(p.p2[0]);
+    this.renderer.toneMappingExposure = p.exp;
   }
 
   setMode(mode) {
@@ -741,11 +546,16 @@ export class SceneManager {
     this.controls.maxDistance = is3D ? 19.5 : 18.5;
   }
 
+  _isControlsBlocked() {
+    const app = window.gameApp;
+    return this.isCameraLocked || Boolean(app && (app.isSwapMode || app.isDestroyMode));
+  }
+
   setCameraLocked(locked) {
     this.isCameraLocked = Boolean(locked);
     if (this.controls) {
-      this.controls.enabled = !this.isCameraLocked;
-      if (!this.isCameraLocked) {
+      this.controls.enabled = !this._isControlsBlocked();
+      if (this.controls.enabled) {
         this.updateTouchControls();
       }
     }
@@ -753,7 +563,7 @@ export class SceneManager {
 
   updateTouchControls() {
     if (!this.controls) return;
-    if (this.isCameraLocked) {
+    if (this._isControlsBlocked()) {
       this.controls.enabled = false;
       return;
     }
@@ -787,40 +597,34 @@ export class SceneManager {
 
     this.updateTouchControls();
 
-    this.controls.addEventListener('change', () => {
-      this.requestShadowUpdate(2);
-    });
-
-    // Smart Double-Tap to Reset View
+    // Smart Double-Tap to Reset View (ignores right-click, swap/destroy mode, and locked camera)
     let lastTapTime = 0;
     let lastTapX = 0;
     let lastTapY = 0;
-    this.renderer.domElement.addEventListener('pointerup', (e) => {
-      if (this.isCameraLocked) return;
+    this._onCanvasDoubleTap = (e) => {
+      if (this._isControlsBlocked() || e.button === 2) return;
       const now = performance.now();
       const dx = Math.abs(e.clientX - lastTapX);
       const dy = Math.abs(e.clientY - lastTapY);
       if (now - lastTapTime < 320 && dx < 20 && dy < 20) {
-        this.snapCamera(1);
+        this.snapCamera(this.isBossCamera ? 1 : 1);
         lastTapTime = 0;
       } else {
         lastTapTime = now;
         lastTapX = e.clientX;
         lastTapY = e.clientY;
       }
-    }, { passive: true });
+    };
+    this.renderer.domElement.addEventListener('pointerup', this._onCanvasDoubleTap, { passive: true });
 
     // Prevent iOS Safari page-level pinch gestures so 3D zoom is seamless
-    document.addEventListener('gesturestart', (e) => {
+    this._onGesturePrevent = (e) => {
       if (e.target && (e.target.closest('#canvas-container') || e.target.tagName === 'CANVAS')) {
         e.preventDefault();
       }
-    }, { passive: false });
-    document.addEventListener('gesturechange', (e) => {
-      if (e.target && (e.target.closest('#canvas-container') || e.target.tagName === 'CANVAS')) {
-        e.preventDefault();
-      }
-    }, { passive: false });
+    };
+    document.addEventListener('gesturestart', this._onGesturePrevent, { passive: false });
+    document.addEventListener('gesturechange', this._onGesturePrevent, { passive: false });
   }
 
   resetCamera() {
@@ -828,109 +632,74 @@ export class SceneManager {
   }
 
   toggleAutoRotate() {
-    if (!this.controls) return false;
+    if (!this.controls || this._isControlsBlocked()) return false;
     this.controls.autoRotate = !this.controls.autoRotate;
     this.controls.autoRotateSpeed = 2.4;
     return this.controls.autoRotate;
+  }
+
+  _animateCameraTo(targetPos, targetLook, duration = 0.55, ease = 'power2.out') {
+    gsap.killTweensOf(this.camera.position);
+    gsap.killTweensOf(this.controls.target);
+
+    if (this.controls) this.controls.enabled = false;
+
+    gsap.to(this.camera.position, {
+      x: targetPos.x,
+      y: targetPos.y,
+      z: targetPos.z,
+      duration,
+      ease,
+      onUpdate: () => {
+        this.camera.lookAt(targetLook);
+      },
+      onComplete: () => {
+        if (this.controls) {
+          this.controls.target.copy(targetLook);
+          if (this.controls.cursor) this.controls.cursor.copy(targetLook);
+          this.controls.enabled = !this._isControlsBlocked();
+          this.controls.update();
+        }
+      }
+    });
+
+    gsap.to(this.controls.target, {
+      x: targetLook.x,
+      y: targetLook.y,
+      z: targetLook.z,
+      duration,
+      ease
+    });
   }
 
   snapCamera(preset = 1) {
     if (this.controls && this.controls.autoRotate) {
       this.controls.autoRotate = false;
     }
-    this.requestShadowUpdate(55);
-    gsap.killTweensOf(this.camera.position);
-    gsap.killTweensOf(this.controls.target);
-
     const targetPos = this.getDefaultCamPos(preset);
     const targetLook = this.getDefaultTarget();
+    this._animateCameraTo(targetPos, targetLook, 0.55, 'power2.out');
+  }
 
-    if (this.controls) this.controls.enabled = false;
-
-    gsap.to(this.camera.position, {
-      x: targetPos.x,
-      y: targetPos.y,
-      z: targetPos.z,
-      duration: 0.55,
-      ease: 'power2.out',
-      onUpdate: () => {
-        this.camera.lookAt(targetLook);
-        this.requestShadowUpdate(2);
-      },
-      onComplete: () => {
-        if (this.controls) {
-          this.controls.target.copy(targetLook);
-          if (this.controls.cursor) this.controls.cursor.copy(targetLook);
-          this.controls.enabled = true;
-          this.controls.update();
-        }
-      }
-    });
-
-    gsap.to(this.controls.target, {
-      x: targetLook.x,
-      y: targetLook.y,
-      z: targetLook.z,
-      duration: 0.55,
-      ease: 'power2.out'
-    });
+  _getBossTarget() {
+    const mobile = this._cachedIsMobilePortrait;
+    return new THREE.Vector3(0, mobile ? 2.2 : 1.85, -1.2);
   }
 
   setBossCamera(active) {
     this.isBossCamera = active;
-    this.requestShadowUpdate(60);
-    gsap.killTweensOf(this.camera.position);
-    gsap.killTweensOf(this.controls.target);
-
-    const mobile = this.isMobilePortrait();
+    const mobile = this._cachedIsMobilePortrait;
     const targetPos = active
       ? new THREE.Vector3(0, mobile ? 9.8 : 8.8, mobile ? 13.5 : 11.2)
       : this.getDefaultCamPos(1);
 
-    const targetLook = active
-      ? new THREE.Vector3(0, mobile ? 2.2 : 1.85, -1.2)
-      : this.getDefaultTarget();
-
-    if (this.controls) this.controls.enabled = false;
-
-    gsap.to(this.camera.position, {
-      x: targetPos.x,
-      y: targetPos.y,
-      z: targetPos.z,
-      duration: 0.75,
-      ease: 'power2.inOut',
-      onUpdate: () => {
-        this.camera.lookAt(targetLook);
-        this.requestShadowUpdate(2);
-      },
-      onComplete: () => {
-        if (this.controls) {
-          this.controls.target.copy(targetLook);
-          if (this.controls.cursor) this.controls.cursor.copy(targetLook);
-          this.controls.enabled = true;
-          this.controls.update();
-        }
-      }
-    });
-
-    gsap.to(this.controls.target, {
-      x: targetLook.x,
-      y: targetLook.y,
-      z: targetLook.z,
-      duration: 0.75,
-      ease: 'power2.inOut'
-    });
+    const targetLook = active ? this._getBossTarget() : this.getDefaultTarget();
+    this._animateCameraTo(targetPos, targetLook, 0.75, 'power2.inOut');
   }
 
   playEntranceCameraSwoop(duration = 0.88) {
-    this.requestShadowUpdate(50);
-    gsap.killTweensOf(this.camera.position);
-    gsap.killTweensOf(this.controls.target);
-
     const targetPos = this.getDefaultCamPos(1);
     const targetLook = this.getDefaultTarget();
-
-    if (this.controls) this.controls.enabled = false;
 
     // Start slightly higher and tilted (gentle descent - never throw into the void)
     this.camera.position.set(
@@ -942,33 +711,7 @@ export class SceneManager {
     this.controls.target.copy(targetLook);
     if (this.controls.cursor) this.controls.cursor.copy(targetLook);
 
-    gsap.to(this.camera.position, {
-      x: targetPos.x,
-      y: targetPos.y,
-      z: targetPos.z,
-      duration: duration,
-      ease: 'power2.out',
-      onUpdate: () => {
-        this.camera.lookAt(targetLook);
-        this.requestShadowUpdate(2);
-      },
-      onComplete: () => {
-        if (this.controls) {
-          this.controls.target.copy(targetLook);
-          if (this.controls.cursor) this.controls.cursor.copy(targetLook);
-          this.controls.enabled = true;
-          this.controls.update();
-        }
-      }
-    });
-
-    gsap.to(this.controls.target, {
-      x: targetLook.x,
-      y: targetLook.y,
-      z: targetLook.z,
-      duration: duration,
-      ease: 'power2.out'
-    });
+    this._animateCameraTo(targetPos, targetLook, duration, 'power2.out');
   }
 
   emitEntranceShockwave(colorHex = 0x00f0ff) {
@@ -1003,50 +746,45 @@ export class SceneManager {
     });
   }
 
-  handleResize() {
-    const width = Math.max(1, this.container.clientWidth || window.innerWidth || 1);
-    const height = Math.max(1, this.container.clientHeight || window.innerHeight || 1);
+  _applyViewportAndDPR(levelOverride = null) {
+    const width = Math.max(1, (this.container && this.container.clientWidth) || window.innerWidth || 1);
+    const height = Math.max(1, (this.container && this.container.clientHeight) || window.innerHeight || 1);
     const aspect = width / height;
+    this._cachedIsMobilePortrait = aspect < 0.78;
     this.camera.aspect = aspect;
 
-    // Mobile / Tablet portrait dynamic FOV adaptation
-    // Standard 42 deg FOV is designed for landscape monitors.
-    // In portrait on phones (aspect ~0.45 - 0.6) or tablets (aspect ~0.75), a fixed vertical FOV
-    // would clip the left/right edges of the 3D board!
-    // We adjust FOV dynamically so the board is always perfectly fitted horizontally and vertically.
     if (aspect < 0.65) {
-      // Tall smartphones (iPhone 12-16, Samsung Galaxy, Pixel)
       const baseFovRad = 42 * (Math.PI / 180);
       const targetVFOVDeg = 2 * Math.atan(Math.tan(baseFovRad / 2) / (aspect * 1.05)) * (180 / Math.PI);
       this.camera.fov = Math.min(68, Math.max(46, targetVFOVDeg));
     } else if (aspect < 1.0) {
-      // Wider phones / small foldable portrait
       const baseFovRad = 42 * (Math.PI / 180);
       const targetVFOVDeg = 2 * Math.atan(Math.tan(baseFovRad / 2) / (aspect * 1.08)) * (180 / Math.PI);
       this.camera.fov = Math.min(58, Math.max(44, targetVFOVDeg));
     } else if (aspect < 1.35) {
-      // Tablets (iPad portrait, Galaxy Tab portrait)
       this.camera.fov = 48;
     } else {
-      // Desktop / Landscape tablets
       this.camera.fov = 42;
     }
     this.camera.updateProjectionMatrix();
 
-    // Hardware graphics quality level ('low' = 1.0x, 'medium' = 1.35x, 'high' = 1.75x mobile / 2.0x desktop)
-    let level = this.graphicsQuality;
+    let level = levelOverride || this.graphicsQuality;
     if (!level) {
       try { level = localStorage.getItem('3d2048_graphics_quality') || 'medium'; } catch { level = 'medium'; }
     }
-    const isMobileDevice = this.isMobilePortrait() || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1);
+    const isMobileDevice = this._cachedIsMobilePortrait || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1);
     const maxDPR = window.devicePixelRatio || 1;
     let targetDPR = 1.35;
     if (level === 'low') targetDPR = 1.0;
     else if (level === 'high') targetDPR = isMobileDevice ? Math.min(maxDPR, 1.75) : Math.min(maxDPR, 2.0);
     else targetDPR = isMobileDevice ? Math.min(maxDPR, 1.35) : Math.min(maxDPR, 1.6);
-    this.renderer.setPixelRatio(targetDPR);
 
+    this.renderer.setPixelRatio(targetDPR);
     this.renderer.setSize(width, height);
+  }
+
+  handleResize() {
+    this._applyViewportAndDPR();
   }
 
   setGraphicsQuality(level = 'medium') {
@@ -1055,29 +793,8 @@ export class SceneManager {
       localStorage.setItem('3d2048_graphics_quality', level);
     } catch {}
 
-    const isMobileDevice = this.isMobilePortrait() || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1);
-    const maxDPR = window.devicePixelRatio || 1;
-    let targetDPR = 1.35;
-    let toneExposure = 1.15;
-
-    if (level === 'low') {
-      targetDPR = 1.0;
-      toneExposure = 1.05;
-    } else if (level === 'high') {
-      // Safe high-DPI: Cap to 1.75 on mobile/tablets to prevent WebGL VRAM blowout and context loss
-      targetDPR = isMobileDevice ? Math.min(maxDPR, 1.75) : Math.min(maxDPR, 2.0);
-      toneExposure = 1.2;
-    } else {
-      // 'medium' (balanced default)
-      targetDPR = isMobileDevice ? Math.min(maxDPR, 1.35) : Math.min(maxDPR, 1.6);
-      toneExposure = 1.15;
-    }
-
-    this.renderer.setPixelRatio(targetDPR);
-    this.renderer.toneMappingExposure = toneExposure;
-    const width = this.container.clientWidth;
-    const height = this.container.clientHeight;
-    this.renderer.setSize(width, height);
+    this.renderer.toneMappingExposure = level === 'low' ? 1.05 : (level === 'high' ? 1.2 : 1.15);
+    this._applyViewportAndDPR(level);
   }
 
   getRenderStats() {
@@ -1103,13 +820,9 @@ export class SceneManager {
       this.starfield.rotation.x = Math.sin(time * 0.008) * 0.03;
     }
 
-    if (this.cyberDust && this.cyberDust.visible) {
-      this.cyberDust.rotation.y = time * 0.035;
-    }
-
-    // Safeguard: Ensure camera target never drifts away from the board into the void
+    // Safeguard: Ensure camera target stays anchored cleanly near active board/boss target
     if (this.controls && this.controls.enabled) {
-      const expectedTarget = this.getDefaultTarget();
+      const expectedTarget = this.isBossCamera ? this._getBossTarget() : this.getDefaultTarget();
       if (this.controls.cursor) {
         this.controls.cursor.copy(expectedTarget);
       }
@@ -1169,15 +882,36 @@ export class SceneManager {
   }
 
   async captureSnapshotBlob() {
+    if (this.isContextLost) return null;
     this.renderer.render(this.scene, this.camera);
-    try {
-      const dataUrl = this.renderer.domElement.toDataURL('image/png');
-      const res = await fetch(dataUrl);
-      return await res.blob();
-    } catch (e) {
-      return new Promise(resolve => {
+    return new Promise(resolve => {
+      try {
         this.renderer.domElement.toBlob(blob => resolve(blob), 'image/png');
-      });
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  dispose() {
+    if (this._resizeTimer) clearTimeout(this._resizeTimer);
+    window.removeEventListener('resize', this._onResize);
+    if (this._onGesturePrevent) {
+      document.removeEventListener('gesturestart', this._onGesturePrevent);
+      document.removeEventListener('gesturechange', this._onGesturePrevent);
     }
+    if (this.renderer?.domElement) {
+      if (this._onCanvasDoubleTap) this.renderer.domElement.removeEventListener('pointerup', this._onCanvasDoubleTap);
+      if (this._onContextLost) this.renderer.domElement.removeEventListener('webglcontextlost', this._onContextLost);
+      if (this._onContextRestored) this.renderer.domElement.removeEventListener('webglcontextrestored', this._onContextRestored);
+    }
+    this.backgroundCache.forEach(tex => tex?.dispose?.());
+    this.backgroundCache.clear();
+    if (this._envMapTarget) {
+      this._envMapTarget.dispose();
+      this._envMapTarget = null;
+    }
+    this.controls?.dispose();
+    this.renderer?.dispose();
   }
 }

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D 2048 — Automated Unit Test Runner</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../libs/three.module.js",
+      "three/addons/": "../libs/",
+      "three/examples/jsm/": "../libs/",
+      "gsap": "../libs/gsap.module.js"
+    }
+  }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 28px;
+      background: #0d1117; color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 22px; border-radius: 14px;
+      background: #161b22; border: 1px solid #30363d; margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 20px; }
+    .badge {
+      padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 14px;
+    }
+    .badge.pass { background: #14532d; color: #4ade80; border: 1px solid #22c55e; }
+    .badge.fail { background: #7f1d1d; color: #fca5a5; border: 1px solid #ef4444; }
+    .suite {
+      background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+      padding: 14px 18px; margin-bottom: 14px;
+    }
+    .suite h2 { margin: 0 0 10px 0; font-size: 15px; color: #38bdf8; }
+    .test-row {
+      display: flex; justify-content: space-between; gap: 12px;
+      padding: 6px 0; border-top: 1px solid rgba(255,255,255,0.06); font-size: 13px;
+    }
+    .test-row:first-of-type { border-top: none; }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+    .err-msg { color: #fca5a5; font-family: monospace; font-size: 12px; margin-top: 3px; }
+    .time { color: #94a3b8; font-size: 12px; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1>3D 2048 &amp; Hypercube — Unit Test Suite</h1>
+        <div id="test-summary" style="font-size:13px;color:#94a3b8;margin-top:4px;">Running...</div>
+      </div>
+      <div id="test-status-badge" class="badge">RUNNING</div>
+    </div>
+    <div id="test-output"></div>
+  </div>
+  <script type="module">
+    const summaryEl = document.getElementById('test-summary');
+    const badgeEl = document.getElementById('test-status-badge');
+    const outEl = document.getElementById('test-output');
+
+    try {
+      const { runAllTests } = await import('./suite.js');
+      const report = await runAllTests();
+
+      const status = report.failed === 0 ? 'PASS' : 'FAIL';
+      document.title = `${status} ${report.passed}/${report.total} — 3D 2048 Tests`;
+      summaryEl.textContent = `${report.passed} passed, ${report.failed} failed (${report.total} total) in ${report.elapsedMs}ms`;
+      badgeEl.textContent = `${status} ${report.passed}/${report.total}`;
+      badgeEl.className = `badge ${report.failed === 0 ? 'pass' : 'fail'}`;
+
+      for (const suite of report.results) {
+        const box = document.createElement('div');
+        box.className = 'suite';
+        const h2 = document.createElement('h2');
+        h2.textContent = suite.name;
+        box.appendChild(h2);
+
+        for (const item of suite.tests) {
+          const row = document.createElement('div');
+          row.className = 'test-row';
+          const left = document.createElement('div');
+          const icon = document.createElement('span');
+          icon.className = item.ok ? 'ok' : 'err';
+          icon.textContent = item.ok ? '✓' : '✕';
+          left.append(icon, document.createTextNode(` ${item.label}`));
+          if (!item.ok) {
+            const em = document.createElement('div');
+            em.className = 'err-msg';
+            em.textContent = item.error;
+            left.appendChild(em);
+          }
+          const right = document.createElement('div');
+          right.className = 'time';
+          right.textContent = `${item.ms}ms`;
+          row.append(left, right);
+          box.appendChild(row);
+        }
+        outEl.appendChild(box);
+      }
+
+      if (report.failed > 0) {
+        console.error(`Unit tests failed: ${report.failed}/${report.total}`);
+      } else {
+        console.log(`✅ All ${report.passed}/${report.total} unit tests passed in ${report.elapsedMs}ms`);
+      }
+    } catch (err) {
+      badgeEl.textContent = 'CRASH';
+      badgeEl.className = 'badge fail';
+      summaryEl.textContent = `Runner error: ${err?.message || err}`;
+      console.error('Test runner crash:', err);
+    }
+  </script>
+</body>
+</html>
