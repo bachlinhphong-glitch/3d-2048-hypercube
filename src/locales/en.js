@@ -117,6 +117,8 @@ export default {
   shape_pulsar: 'Pulsar',
   shape_magma: 'Magma',
   shape_asteroid: 'Asteroid',
+  shape_planetary: 'Solar System',
+  shape_minecraft: 'Minecraft',
 
   // Themes
   theme_group_minimal: 'Minimal Themes',

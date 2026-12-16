@@ -117,6 +117,8 @@ export default {
   shape_pulsar: 'パルサー星',
   shape_magma: 'マグマ惑星',
   shape_asteroid: '小惑星',
+  shape_planetary: '太陽系',
+  shape_minecraft: 'マインクラフト',
 
   // Themes
   theme_group_minimal: '基本テーマ',

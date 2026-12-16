@@ -32,7 +32,9 @@ Tựa game **3D 2048 & 3x3x3 Hypercube** hoàn chỉnh, chạy thuần WebGL v�
 - **Cắt Lớp Đa Tầng [Phím V / Tab]:** Ẩn các tầng trên để nhìn thấu lõi bàn cờ 3x3x3.
 - **Dự Đoán Nước Đi [Giữ phím Shift]:** Hiện bóng mờ (Ghost Preview) mô phỏng bàn cờ sau khi trượt trước khi quyết định đi.
 
-### 4. 19 Chế Độ Hình Khối 3D & Tiến Hóa Thiên Hà
+### 4. 21 Chế Độ Hình Khối 3D, Hệ Mặt Trời & Minecraft Voxel
+- 🪐 **Hệ Mặt Trời (`planetary_evolution`):** 12 cấp tiến hóa hành tinh 3D (Moon → Mercury → Mars → Venus → Earth → Neptune → Uranus → Saturn → Jupiter → Sun → Black Hole → Supernova) với texture cầu & vành đai quay tự động.
+- ⛏️ **Minecraft Voxel (`minecraft_evolution`):** 12 cấp khối pixel-art 16×16 chuẩn `NearestFilter` (Dirt → Grass → Oak Planks → Cobblestone → Iron → Gold → Redstone → Diamond → Obsidian → Netherite → Beacon có cột sáng → End Core).
 - 🧬 **Tiến Hóa (Auto-Evolution):** Tự động tiến hóa hình thái theo cấp số nhân:
   - `2 - 4`: Tiểu hành tinh đá thô ráp (Low-poly Asteroid).
   - `8 - 16`: Hành tinh đất đá bề mặt magma nóng chảy (Emissive Shader).

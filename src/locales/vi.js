@@ -117,6 +117,8 @@ export default {
   shape_pulsar: 'Sao Xung',
   shape_magma: 'Dung Nham',
   shape_asteroid: 'Thiên Thạch',
+  shape_planetary: 'Hệ Mặt Trời',
+  shape_minecraft: 'Minecraft',
 
   // Themes
   theme_group_minimal: 'Giao Diện Cơ Bản',

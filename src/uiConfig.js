@@ -1,5 +1,7 @@
 export const SHAPE_OPTIONS = [
   { value: 'auto_evolution', label: 'Tiến Hóa', i18nKey: 'shape_auto' },
+  { value: 'planetary_evolution', label: 'Hệ Mặt Trời', i18nKey: 'shape_planetary' },
+  { value: 'minecraft_evolution', label: 'Minecraft', i18nKey: 'shape_minecraft' },
   { value: 'rounded_cube', label: 'Cube', i18nKey: 'shape_cube' },
   { value: 'prism_triangle', label: 'Prism', i18nKey: 'shape_triangle' },
   { value: 'hex_prism', label: 'Hex', i18nKey: 'shape_hex' },

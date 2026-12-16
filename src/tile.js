@@ -32,6 +32,8 @@ import {
   getSharedBlackHoleDisk,
 } from './tileGeometries.js';
 import { buildPrestige1024Aura, buildPrestige2048Aura } from './tilePrestige.js';
+import { createPlanetaryTileMesh, updatePlanetaryTileMesh } from './planetaryBlocks.js';
+import { createMinecraftTileMesh, updateMinecraftTileMesh } from './minecraftBlocks.js';
 export { setTileGraphicsQuality };
 
 let nextTileId = 1;
@@ -462,6 +464,19 @@ export class Tile3D {
       this._buildQuantumKnot(size);
     } else if (effShape === 'portal_nexus') {
       this._buildPortalNexus(size);
+    } else if (effShape === 'planetary_evolution') {
+      const is3D = getBoardMode() === '3x3x3';
+      const radius = size * 0.39;
+      this.innerMesh = createPlanetaryTileMesh(this.value, { radius, quality: tileGraphicsQuality || 'medium', showLabel: true, isWildcard: this.isWildcard, depthTestLabel: is3D });
+      if (!is3D) this.innerMesh.position.y = Math.max(0, radius - height / 2 + 0.08);
+      this.group.add(this.innerMesh);
+    } else if (effShape === 'minecraft_evolution') {
+      const is3D = getBoardMode() === '3x3x3';
+      const cubeSize = is3D ? size * 0.94 : size * 0.88;
+      this.innerMesh = createMinecraftTileMesh(this.value, { size: cubeSize, showLabel: !is3D, isWildcard: this.isWildcard });
+      if (!is3D) this.innerMesh.position.y = (cubeSize - height) / 2;
+      this.group.add(this.innerMesh);
+      if (is3D) this.addBillboardLabel(size, { scaleFactor: 0.58 });
     } else {
       this._buildCelestialShape(effShape, size);
     }
@@ -482,7 +497,7 @@ export class Tile3D {
     }
 
     if (this.innerMesh) {
-      this.innerMesh.userData = { isTile3D: true, tileInstance: this };
+      Object.assign(this.innerMesh.userData, { isTile3D: true, tileInstance: this });
     }
   }
 
@@ -886,6 +901,10 @@ export class Tile3D {
     } else if (effShape === 'black_hole') {
       if (this.blackHoleDisk) this.blackHoleDisk.rotation.z += delta * 3.6;
       if (this.einsteinRing) this.einsteinRing.rotation.y += delta * 0.9;
+    } else if (effShape === 'planetary_evolution') {
+      updatePlanetaryTileMesh(this.innerMesh, delta);
+    } else if (effShape === 'minecraft_evolution') {
+      updateMinecraftTileMesh(this.innerMesh, delta);
     }
 
     if (this.bombRing) {

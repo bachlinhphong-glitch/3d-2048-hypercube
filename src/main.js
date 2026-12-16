@@ -13,14 +13,9 @@ import { AIBot } from './aiBot.js';
 import { BossManager } from './bossManager.js';
 import { i18n, t, setLanguage } from './i18n.js';
 import { QuestManager } from './questManager.js';
-import {
-  SHAPE_NAMES,
-  SHAPE_I18N_KEYS,
-  GAME_OVER_MEMES,
-  normalizeThemeKey,
-  safeStorageGet,
-  safeStorageSet
-} from './uiConfig.js';
+import { SHAPE_NAMES, SHAPE_I18N_KEYS, GAME_OVER_MEMES, normalizeThemeKey, safeStorageGet, safeStorageSet } from './uiConfig.js';
+import { disposePlanetaryCache } from './planetaryBlocks.js';
+import { disposeMinecraftCache } from './minecraftBlocks.js';
 import { DailyStreakManager } from './dailyStreak.js';
 import { ShareManager } from './shareManager.js';
 import { SpellController } from './spellController.js';
@@ -978,6 +973,8 @@ class GameApp {
     this.particleSystem?.dispose?.();
     this.sceneManager?.dispose?.();
     textureManager.disposeAll();
+    disposePlanetaryCache();
+    disposeMinecraftCache();
   }
 }
 

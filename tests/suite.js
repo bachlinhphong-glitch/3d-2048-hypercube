@@ -25,6 +25,8 @@ import { BGM_TRACKS } from '../src/soundBgm.js';
 import { SpellController } from '../src/spellController.js';
 import { GamePersistenceManager } from '../src/persistence.js';
 import { TelemetryController } from '../src/telemetry.js';
+import { PLANETARY_TIERS, createPlanetaryTileMesh, updatePlanetaryTileMesh, disposePlanetaryCache } from '../src/planetaryBlocks.js';
+import { MINECRAFT_TIERS, createMinecraftTileMesh, updateMinecraftTileMesh, disposeMinecraftCache } from '../src/minecraftBlocks.js';
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg || 'Assertion failed');
@@ -410,8 +412,8 @@ const SUITES = [
         assertEqual(normalizeThemeKey(null), 'galaxy');
       }],
       ['SHAPE_OPTIONS, SHAPE_NAMES, SHAPE_I18N_KEYS, MODE_CONFIRM_CONFIGS & QUEST_DEFS are consistent', () => {
-        assertEqual(SHAPE_OPTIONS.length, 19);
-        assertEqual(new Set(SHAPE_OPTIONS.map((o) => o.value)).size, 19);
+        assertEqual(SHAPE_OPTIONS.length, 21);
+        assertEqual(new Set(SHAPE_OPTIONS.map((o) => o.value)).size, 21);
         for (const opt of SHAPE_OPTIONS) {
           assert(opt.i18nKey in viLocale, `missing i18n key ${opt.i18nKey}`);
         }
@@ -421,6 +423,29 @@ const SUITES = [
         assert(MODE_CONFIRM_CONFIGS.boss.rules.length >= 3);
         assert(MODE_CONFIRM_CONFIGS.rush.rules.length >= 3);
         assert(GAME_OVER_MEMES.victory.length >= 1);
+      }],
+      ['Planetary & Minecraft tile packs build all 12 tiers with isolated per-tile materials', () => {
+        const expectedTiers = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096];
+        for (const v of expectedTiers) {
+          assert(PLANETARY_TIERS[v], `missing planetary tier ${v}`);
+          assert(MINECRAFT_TIERS[v], `missing minecraft tier ${v}`);
+        }
+        const p1 = createPlanetaryTileMesh(256, { radius: 0.62, quality: 'medium' });
+        const p2 = createPlanetaryTileMesh(256, { radius: 0.62, quality: 'medium' });
+        assertEqual(p1.userData.tierId, 'saturn');
+        assert(p1.getObjectByName('planet_body').material !== p2.getObjectByName('planet_body').material, 'cloned per-tile planet material');
+        assert(p1.getObjectByName('planet_ring'), 'saturn has ring');
+        updatePlanetaryTileMesh(p1, 0.016);
+
+        const m1 = createMinecraftTileMesh(2048, { size: 1.4, showLabel: true });
+        const m2 = createMinecraftTileMesh(2048, { size: 1.4, showLabel: true });
+        assertEqual(m1.userData.tierId, 'beacon');
+        assert(m1.getObjectByName('mc_beacon_beam'), 'beacon has vertical beam');
+        assert(m1.children[0].material[2] !== m2.children[0].material[2], 'cloned per-tile minecraft material');
+        updateMinecraftTileMesh(m1, 0.016);
+
+        disposePlanetaryCache();
+        disposeMinecraftCache();
       }],
       ['TILE_STYLES, BOSS_SHADERS & BGM_TRACKS define all required tiers/shaders/tracks', () => {
         const tiers = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384];

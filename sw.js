@@ -1,4 +1,4 @@
-const CACHE_NAME = '3d-2048-v8.0.2';
+const CACHE_NAME = '3d-2048-v8.0.3';
 const CACHE_URLS = [
   './',
   './index.html',
@@ -23,9 +23,11 @@ const CACHE_URLS = [
   './src/i18n.js',
   './src/inputManager.js',
   './src/main.js',
+  './src/minecraftBlocks.js',
   './src/moveEngine.js',
   './src/particles.js',
   './src/persistence.js',
+  './src/planetaryBlocks.js',
   './src/questConfig.js',
   './src/questEffects.js',
   './src/questManager.js',

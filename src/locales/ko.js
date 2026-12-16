@@ -117,6 +117,8 @@ export default {
   shape_pulsar: '펄서 항성',
   shape_magma: '마그마 행성',
   shape_asteroid: '소행성',
+  shape_planetary: '태양계',
+  shape_minecraft: '마인크래프트',
 
   // Themes
   theme_group_minimal: '기본 테마',

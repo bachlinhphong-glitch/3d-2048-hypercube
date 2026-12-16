@@ -16,7 +16,7 @@
   <!-- Preload critical ES module graph in parallel over HTTP/2 for faster 4G cold start -->
   <link rel="modulepreload" href="./libs/three.module.js">
   <link rel="modulepreload" href="./libs/gsap.module.js">
-  <link rel="modulepreload" href="./src/main.js?v=8.0.2">
+  <link rel="modulepreload" href="./src/main.js?v=8.0.3">
   <link rel="modulepreload" href="./src/sceneManager.js">
   <link rel="modulepreload" href="./src/textureManager.js">
   <link rel="modulepreload" href="./src/tile.js">
@@ -57,10 +57,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./src/styles/base.css?v=8.0.2">
-  <link rel="stylesheet" href="./src/styles/hud.css?v=8.0.2">
-  <link rel="stylesheet" href="./src/styles/modals.css?v=8.0.2">
-  <link rel="stylesheet" href="./src/styles/themes.css?v=8.0.2">
+  <link rel="stylesheet" href="./src/styles/base.css?v=8.0.3">
+  <link rel="stylesheet" href="./src/styles/hud.css?v=8.0.3">
+  <link rel="stylesheet" href="./src/styles/modals.css?v=8.0.3">
+  <link rel="stylesheet" href="./src/styles/themes.css?v=8.0.3">
   <script>
     if ('serviceWorker' in navigator) {
       const hadController = Boolean(navigator.serviceWorker.controller);
@@ -72,8 +72,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController) return;
         try {
-          if (!sessionStorage.getItem('sw_reloaded_802')) {
-            sessionStorage.setItem('sw_reloaded_802', '1');
+          if (!sessionStorage.getItem('sw_reloaded_803')) {
+            sessionStorage.setItem('sw_reloaded_803', '1');
             window.location.reload();
           }
         } catch {}
@@ -1067,7 +1067,7 @@
           </select>
         </div>
 
-        <!-- 4. Hình dạng khối 3D (19 tùy chọn — render từ SHAPE_OPTIONS) -->
+        <!-- 4. Hình dạng khối 3D (21 tùy chọn — render từ SHAPE_OPTIONS) -->
         <div class="settings-row">
           <label class="settings-label" data-i18n="setting_shape">Hình khối 3D</label>
           <select id="select-shape" class="settings-select"></select>
@@ -1301,6 +1301,6 @@
   </div>
 
   <!-- Main Game Script -->
-  <script type="module" src="./src/main.js?v=8.0.2"></script>
+  <script type="module" src="./src/main.js?v=8.0.3"></script>
 </body>
 </html>
