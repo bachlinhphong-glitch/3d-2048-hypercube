@@ -103,6 +103,7 @@ export function startVinylNoise() {
     filter.Q.setValueAtTime(0.75, this.ctx.currentTime);
 
     this.bgmNoiseGain = this.ctx.createGain();
+    this.bgmNoiseGain._isBus = true;
     this.bgmNoiseGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
     this.bgmNoiseGain.gain.linearRampToValueAtTime(Math.max(0.0001, 0.006 * this.bgmVolume), this.ctx.currentTime + 2.0);
 
@@ -187,11 +188,13 @@ export function startBGM(trackIdx = null) {
   // 1. Master Output Gain with gentle fade-in (scaled by user bgmVolume)
   const targetBgmGain = Math.max(0.0001, 0.045 * this.bgmVolume);
   this.bgmMasterGain = this.ctx.createGain();
+  this.bgmMasterGain._isBus = true;
   this.bgmMasterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
   this.bgmMasterGain.gain.exponentialRampToValueAtTime(targetBgmGain, this.ctx.currentTime + 1.8);
 
   // 2. Warm analog lowpass filter
   this.bgmFilter = this.ctx.createBiquadFilter();
+  this.bgmFilter._isBus = true;
   this.bgmFilter.type = 'lowpass';
   this.bgmFilter.frequency.setValueAtTime(track.filterFreq || 850, this.ctx.currentTime);
   this.bgmFilter.Q.setValueAtTime(track.filterQ || 1.1, this.ctx.currentTime);
@@ -200,6 +203,7 @@ export function startBGM(trackIdx = null) {
   try {
     this.bgmLfo = this.ctx.createOscillator();
     this.bgmLfoGain = this.ctx.createGain();
+    this.bgmLfoGain._isBus = true;
     this.bgmLfo.frequency.setValueAtTime(0.22, this.ctx.currentTime);
     this.bgmLfoGain.gain.setValueAtTime(65, this.ctx.currentTime);
     this.bgmLfo.connect(this.bgmLfoGain);
@@ -213,10 +217,12 @@ export function startBGM(trackIdx = null) {
   // 4. Dedicated Sub-Bass Channel (Clean low-end isolation at 155Hz, scaled by bgmVolume)
   const targetBassGain = Math.max(0.0001, 0.08 * this.bgmVolume);
   this.bgmBassGain = this.ctx.createGain();
+  this.bgmBassGain._isBus = true;
   this.bgmBassGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
   this.bgmBassGain.gain.exponentialRampToValueAtTime(targetBassGain, this.ctx.currentTime + 1.2);
 
   this.bgmBassFilter = this.ctx.createBiquadFilter();
+  this.bgmBassFilter._isBus = true;
   this.bgmBassFilter.type = 'lowpass';
   this.bgmBassFilter.frequency.setValueAtTime(155, this.ctx.currentTime);
   this.bgmBassFilter.Q.setValueAtTime(1.0, this.ctx.currentTime);

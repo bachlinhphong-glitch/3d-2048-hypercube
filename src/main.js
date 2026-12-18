@@ -163,7 +163,7 @@ class GameApp {
       this.startNewGame(true);
 
       this.sceneManager.render?.(0);
-      this.telemetryInterval = setInterval(() => this.updateTelemetryAndStats(), 200);
+      this.telemetryInterval = setInterval(() => { if (!document.hidden) this.updateTelemetryAndStats(); }, 200);
       this.animate();
     } catch (err) {
       console.error('❌ CRITICAL: 3D WebGL Initialization Error:', err);
@@ -917,54 +917,50 @@ class GameApp {
   }
 
   animate(timestamp = performance.now()) {
-    this._rafId = requestAnimationFrame((ts) => this.animate(ts));
+    this._rafId = requestAnimationFrame(this._boundAnimate || (this._boundAnimate = (ts) => this.animate(ts)));
+    if (document.hidden) return;
+    if (this.questManager?.modal?.classList.contains('active')) return;
 
-    if (this.targetFps === '30') {
-      const interval = 1000 / 30;
-      const elapsed = timestamp - this.lastRenderTimestamp;
-      if (elapsed < interval - 2.0) return;
-      this.lastRenderTimestamp = timestamp - (elapsed % interval);
-    } else if (!this._isMobileDevice && this.targetFps === '60') {
-      const interval = 1000 / 60;
-      const elapsed = timestamp - this.lastRenderTimestamp;
-      if (elapsed < interval * 0.8) return;
-      this.lastRenderTimestamp = timestamp - (elapsed % interval);
-    } else {
-      this.lastRenderTimestamp = timestamp;
-    }
+    const modalOpen = this.isAnyModalOpen();
+    const isIdle = !modalOpen && !this.isAnimating && !this.isRushMode && !this.isBossRaid &&
+      !this.aiBot?.isRunning && !this.particleSystem?.activeCount && !this.sceneManager?.isAutoRotating &&
+      (timestamp - this.lastUserInteraction > 4000);
+    const desiredFps = modalOpen ? 10 : isIdle ? 30 : (this.targetFps === '30' ? 30 : this.targetFps === '60' ? 60 : 120);
+    const interval = 1000 / desiredFps;
+    const elapsed = timestamp - this.lastRenderTimestamp;
+    if (elapsed < interval - 1.5) return;
+    this.lastRenderTimestamp = timestamp - (elapsed % interval);
 
     const delta = Math.min(this.clock.getDelta(), 0.05);
     this._elapsedTime += delta;
-    if (document.hidden) return;
-
     this._tickRushTimer(delta);
-    this._forEachTile3D(this.tiles3D, (tile) => tile.update(delta));
+
+    const grid = this.tiles3D;
+    const reduced = this.reduceMotion || document.body.classList.contains('reduce-motion');
+    for (let l = 0; l < grid.length; l++) {
+      for (let r = 0; r < grid[l].length; r++) {
+        for (let c = 0; c < grid[l][r].length; c++) {
+          const tile = grid[l][r][c];
+          if (tile && !tile._disposed) tile.update(delta, timestamp, reduced);
+        }
+      }
+    }
     this.frameCount++;
     this.lastFrameTime = delta * 1000;
     this.bossManager?.update(delta, this._elapsedTime);
-
-    if (this.trophyMascot) this.trophyMascot.rotation.y += 0.015;
-    if (this.bossTrophyMascot) this.bossTrophyMascot.rotation.y -= 0.012;
-
+    if (this.trophyMascot) this.trophyMascot.rotation.y += delta * 0.9;
+    if (this.bossTrophyMascot) this.bossTrophyMascot.rotation.y -= delta * 0.72;
     this.particleSystem.update(delta);
     this.sceneManager.render(this._elapsedTime);
   }
 
   dispose() {
-    if (this._rafId) {
-      cancelAnimationFrame(this._rafId);
-      this._rafId = null;
-    }
-    if (this.telemetryInterval) {
-      clearInterval(this.telemetryInterval);
-      this.telemetryInterval = null;
-    }
-    if (this._animWatchdog) {
-      clearTimeout(this._animWatchdog);
-      this._animWatchdog = null;
-    }
+    if (this._rafId) { cancelAnimationFrame(this._rafId); this._rafId = null; }
+    if (this.telemetryInterval) { clearInterval(this.telemetryInterval); this.telemetryInterval = null; }
+    if (this._animWatchdog) { clearTimeout(this._animWatchdog); this._animWatchdog = null; }
     this.aiBot?.stop?.();
     this.inputManager?.dispose?.();
+    this.questManager?.flushTilepediaSave?.();
     this.bossManager?.dispose?.();
     this.boss3D?.dispose?.();
     this.ghostPreview?.dispose?.();

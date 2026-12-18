@@ -109,19 +109,56 @@ class SoundManager {
         this.reverbFilter.connect(this.reverbGain);
         this.reverbGain.connect(this.sfxGain);
 
-        // Zero-leak auto garbage collection: Auto-disconnect oscillators & buffer sources when stopped
-        const attachAutoDisconnect = (factoryName) => {
-          const orig = this.ctx[factoryName].bind(this.ctx);
-          this.ctx[factoryName] = () => {
-            const node = orig();
-            node.addEventListener('ended', () => {
-              try { node.disconnect(); } catch {}
-            }, { once: true });
+        [
+          this.compressor, this.sfxFilter, this.sfxGain,
+          this.reverbDelayL, this.reverbDelayR, this.reverbFilter,
+          this.reverbGain, this.reverbFeedback
+        ].forEach((n) => { if (n) n._isBus = true; });
+
+        // Zero-leak WebAudio graph GC: ref-counted downstream disconnect when any voice ends
+        const releaseSubgraph = (root) => {
+          const stack = [root];
+          while (stack.length > 0) {
+            const cur = stack.pop();
+            if (!cur || cur._isBus) continue;
+            try { cur.disconnect(); } catch {}
+            const outs = cur._downstream;
+            cur._downstream = null;
+            if (!outs) continue;
+            for (let i = 0; i < outs.length; i++) {
+              const next = outs[i];
+              if (!next || next._isBus) continue;
+              next._refCount = (next._refCount || 1) - 1;
+              if (next._refCount <= 0) stack.push(next);
+            }
+          }
+        };
+        const wrapNodeConnect = (node) => {
+          const origConnect = node.connect.bind(node);
+          node.connect = (dest, ...rest) => {
+            if (dest && typeof dest.disconnect === 'function' && !dest._isBus && dest !== this.ctx.destination) {
+              if (!node._downstream) node._downstream = [];
+              if (!node._downstream.includes(dest)) {
+                node._downstream.push(dest);
+                dest._refCount = (dest._refCount || 0) + 1;
+              }
+            }
+            return origConnect(dest, ...rest);
+          };
+          return node;
+        };
+        ['createGain', 'createBiquadFilter'].forEach((fn) => {
+          const orig = this.ctx[fn].bind(this.ctx);
+          this.ctx[fn] = (...args) => wrapNodeConnect(orig(...args));
+        });
+        ['createOscillator', 'createBufferSource'].forEach((fn) => {
+          const orig = this.ctx[fn].bind(this.ctx);
+          this.ctx[fn] = (...args) => {
+            const node = wrapNodeConnect(orig(...args));
+            node.addEventListener('ended', () => releaseSubgraph(node), { once: true });
             return node;
           };
-        };
-        attachAutoDisconnect('createOscillator');
-        attachAutoDisconnect('createBufferSource');
+        });
         this.initialized = true;
       }
     } catch (e) {
@@ -406,10 +443,6 @@ class SoundManager {
         node.connect(sendGain);
         sendGain.connect(this.reverbDelayL);
         sendGain.connect(this.reverbDelayR);
-        setTimeout(() => {
-          try { node.disconnect(sendGain); } catch {}
-          try { sendGain.disconnect(); } catch {}
-        }, 2500);
       }
     } catch {}
   }

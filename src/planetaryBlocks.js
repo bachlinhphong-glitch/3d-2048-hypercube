@@ -277,23 +277,26 @@ export function createPlanetaryTileMesh(value, { radius = 0.62, quality = 'mediu
   group.userData.tileStyle = 'planetary_evolution';
   group.userData.tierId = tier.id;
   group.userData.spinSpeed = tier.spin;
+  group.userData._body = planet;
+  group.userData._ring = group.getObjectByName('planet_ring') || null;
+  group.userData._halo = group.getObjectByName('planet_halo') || null;
   return group;
 }
 
-export function updatePlanetaryTileMesh(group, dt) {
+export function updatePlanetaryTileMesh(group, dt, now = performance.now()) {
   if (!group) return;
-  const body = group.getObjectByName('planet_body');
+  const ud = group.userData;
+  const body = ud._body || (ud._body = group.getObjectByName('planet_body'));
   if (body) {
-    body.rotation.y += dt * (group.userData.spinSpeed ?? 0.35);
+    body.rotation.y += dt * (ud.spinSpeed ?? 0.35);
   }
-  const ring = group.getObjectByName('planet_ring');
-  if (ring && group.userData.tierId === 'black_hole') {
+  const ring = ud._ring;
+  if (ring && ud.tierId === 'black_hole') {
     ring.rotation.z += dt * 1.8;
   }
-  const halo = group.getObjectByName('planet_halo');
+  const halo = ud._halo;
   if (halo) {
-    const s = 1 + 0.06 * Math.sin(performance.now() * 0.004);
-    halo.scale.setScalar(s);
+    halo.scale.setScalar(1 + 0.06 * Math.sin(now * 0.004));
   }
 }
 

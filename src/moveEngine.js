@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import gsap from 'gsap';
 import { getGridPosition } from './board.js';
 import { Tile3D } from './tile.js';
@@ -107,7 +106,13 @@ export function _prepareMoveSlides(result, moveContext) {
     if (!tween || typeof tween.then !== 'function') return Promise.resolve();
     return new Promise((resolve) => {
       let done = false;
-      const finish = () => { if (!done) { done = true; resolve(); } };
+      let fallbackTimer = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+        resolve();
+      };
       try {
         tween.then(finish);
         if (typeof tween.eventCallback === 'function') {
@@ -118,7 +123,7 @@ export function _prepareMoveSlides(result, moveContext) {
           });
         }
       } catch { finish(); }
-      setTimeout(finish, slideMs);
+      fallbackTimer = setTimeout(finish, slideMs);
     });
   };
 
@@ -225,7 +230,7 @@ export function _processMoveMerges(mergesToProcess, result, prevStreak) {
     if (m.newValue >= 128) this.particleSystem?.supernovaBurst?.(pos.x, pos.y + 0.25, pos.z, m.newValue, this.sceneManager.camera);
     if (this.isBossRaid && this.bossManager) this.bossManager.onTileMerge(m.newValue, { l: m.targetL, r: m.targetR, c: m.targetC });
 
-    const screenPos = this.hudEffects.project3DToScreen(new THREE.Vector3(pos.x, pos.y + 0.6, pos.z));
+    const screenPos = this.hudEffects.project3DToScreen(pos.x, pos.y + 0.6, pos.z);
     lastMergeScreenPos = screenPos;
     const popupText = totalPopupMult > 1.01
       ? `+${Math.round(m.newValue * totalPopupMult)} (x${Number(totalPopupMult.toFixed(1))})`
@@ -233,8 +238,13 @@ export function _processMoveMerges(mergesToProcess, result, prevStreak) {
     this.hudEffects.spawnFloatingScore(popupText, screenPos, m.newValue);
 
     if (!this.aiBot?.isRunning) {
-      const prevMax = parseInt(safeStorageGet('3d2048_max_tile', '0'), 10);
-      if (m.newValue > prevMax) safeStorageSet('3d2048_max_tile', String(m.newValue));
+      if (this._cachedMaxTile === undefined) {
+        this._cachedMaxTile = parseInt(safeStorageGet('3d2048_max_tile', '0'), 10) || 0;
+      }
+      if (m.newValue > this._cachedMaxTile) {
+        this._cachedMaxTile = m.newValue;
+        safeStorageSet('3d2048_max_tile', String(m.newValue));
+      }
     }
     if (m.newValue >= 64 && !this.celebratedMilestones.has(m.newValue)) {
       this.celebratedMilestones.add(m.newValue);

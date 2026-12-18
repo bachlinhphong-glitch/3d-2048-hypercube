@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import gsap from 'gsap';
 import { getGridPosition } from './board.js';
 import { soundManager } from './sound.js';
@@ -12,6 +13,7 @@ export class HudEffectsManager {
     this.firstSwipeGuideTimer = null;
     this._lastDangerEmpty = null;
     this._lastHeartbeatAt = 0;
+    this._projVec = new THREE.Vector3();
   }
 
   detectInAppBrowser() {
@@ -61,9 +63,12 @@ export class HudEffectsManager {
     }
   }
 
-  project3DToScreen(worldPos) {
+  project3DToScreen(worldPosOrX, y, z) {
     if (!this.app.sceneManager?.camera) return null;
-    const p = worldPos.clone().project(this.app.sceneManager.camera);
+    const p = this._projVec;
+    if (typeof worldPosOrX === 'number') p.set(worldPosOrX, y, z);
+    else p.copy(worldPosOrX);
+    p.project(this.app.sceneManager.camera);
     if (p.z > 1) return null;
     return {
       x: (p.x * 0.5 + 0.5) * window.innerWidth,
@@ -74,6 +79,12 @@ export class HudEffectsManager {
   spawnFloatingScore(text, screenPos, value = 4) {
     const host = this.app.floatingScoreContainer;
     if (!host || !screenPos) return;
+    while (host.children.length >= 10) {
+      const oldest = host.firstElementChild;
+      if (!oldest) break;
+      gsap.killTweensOf(oldest);
+      oldest.remove();
+    }
     const el = document.createElement('div');
     el.className = 'floating-score-item';
     el.textContent = text;

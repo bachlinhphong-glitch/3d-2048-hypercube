@@ -379,6 +379,12 @@ const SUITES = [
           assertEqual(dm.state.currentStreak, 1, 'ignited at 5 moves');
           assertEqual(dm.state.bestStreak, 1);
           assert(toasts.length >= 1, 'toast emitted on ignition');
+          // Subsequent moves today should NOT hammer localStorage synchronously
+          let saves = 0;
+          const origSave = dm.saveState.bind(dm);
+          dm.saveState = () => { saves++; origSave(); };
+          for (let i = 0; i < 20; i++) dm.recordMove();
+          assertEqual(saves, 0, 'zero redundant localStorage writes after today completed');
         } finally {
           if (backup !== null) safeStorageSet('3d2048_daily_streak_v1', backup);
           else safeStorageRemove('3d2048_daily_streak_v1');

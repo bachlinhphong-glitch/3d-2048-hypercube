@@ -287,20 +287,21 @@ export function createMinecraftTileMesh(value, { size = 1.4, showLabel = true, i
 
   group.userData.tileStyle = 'minecraft_evolution';
   group.userData.tierId = tier.id;
+  group.userData._beam = group.getObjectByName('mc_beacon_beam') || null;
+  group.userData._motes = group.getObjectByName('mc_end_motes') || null;
   return group;
 }
 
-export function updateMinecraftTileMesh(group, dt) {
+export function updateMinecraftTileMesh(group, dt, now = performance.now()) {
   if (!group) return;
-  const beam = group.getObjectByName('mc_beacon_beam');
-  if (beam) {
-    beam.rotation.y += dt * 1.6;
-    beam.material.opacity = 0.35 + 0.15 * Math.sin(performance.now() * 0.004);
+  const ud = group.userData;
+  if (ud._beam) {
+    ud._beam.rotation.y += dt * 1.6;
+    ud._beam.material.opacity = 0.35 + 0.15 * Math.sin(now * 0.004);
   }
-  const motes = group.getObjectByName('mc_end_motes');
-  if (motes) {
-    motes.rotation.y += dt * 1.4;
-    motes.rotation.x += dt * 0.4;
+  if (ud._motes) {
+    ud._motes.rotation.y += dt * 1.4;
+    ud._motes.rotation.x += dt * 0.4;
   }
 }
 

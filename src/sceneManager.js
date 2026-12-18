@@ -596,6 +596,7 @@ export class SceneManager {
     };
 
     this.updateTouchControls();
+    this.controls.addEventListener('change', () => window.gameApp?.registerInteraction?.());
 
     // Smart Double-Tap to Reset View (ignores right-click, swap/destroy mode, and locked camera)
     let lastTapTime = 0;

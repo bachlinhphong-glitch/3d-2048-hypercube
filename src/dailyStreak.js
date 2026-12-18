@@ -99,6 +99,11 @@ export class DailyStreakManager {
     const yesterday = this.getOffsetLocalDateKey(-1);
     const st = this.state || (this.state = this.loadState());
 
+    if (st.lastMoveDate === today && st.todayCompleted) {
+      st.todayMoves = (st.todayMoves || DAILY_MOVE_GOAL) + 1;
+      return;
+    }
+
     if (st.lastMoveDate !== today) {
       st.lastMoveDate = today;
       st.todayMoves = 0;

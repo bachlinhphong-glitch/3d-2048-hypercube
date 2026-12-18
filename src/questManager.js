@@ -15,7 +15,10 @@ export class QuestManager {
     this.selectedTilepediaKey = '2';
     this._celebrateTimers = [];
     this._closeTimer = null;
+    this._tilepediaSaveTimer = null;
     this._trophyNeedsRebuild = false;
+
+    window.addEventListener('pagehide', () => this.flushTilepediaSave());
 
     // Internal state
     this.state = this.loadState();
@@ -301,10 +304,33 @@ export class QuestManager {
     return { counts };
   }
 
-  saveTilepediaState() {
+  flushTilepediaSave() {
+    if (!this._tilepediaSaveTimer) return;
+    clearTimeout(this._tilepediaSaveTimer);
+    this._tilepediaSaveTimer = null;
     try {
       localStorage.setItem(this.tilepediaKey, JSON.stringify(this.tilepedia));
     } catch {}
+  }
+
+  saveTilepediaState(immediate = false) {
+    if (immediate) {
+      if (this._tilepediaSaveTimer) {
+        clearTimeout(this._tilepediaSaveTimer);
+        this._tilepediaSaveTimer = null;
+      }
+      try {
+        localStorage.setItem(this.tilepediaKey, JSON.stringify(this.tilepedia));
+      } catch {}
+      return;
+    }
+    if (this._tilepediaSaveTimer) clearTimeout(this._tilepediaSaveTimer);
+    this._tilepediaSaveTimer = setTimeout(() => {
+      this._tilepediaSaveTimer = null;
+      try {
+        localStorage.setItem(this.tilepediaKey, JSON.stringify(this.tilepedia));
+      } catch {}
+    }, 600);
   }
 
   recordTileDiscovery(key) {

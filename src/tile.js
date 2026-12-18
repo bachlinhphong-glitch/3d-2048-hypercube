@@ -817,10 +817,11 @@ export class Tile3D {
     return tl;
   }
 
-  update(delta) {
-    if (document.body.classList.contains('reduce-motion') || (window.gameApp && window.gameApp.reduceMotion)) {
-      delta *= 0.15;
-    }
+  update(delta, now = performance.now(), reducedMotion = null) {
+    const isReduced = reducedMotion !== null
+      ? reducedMotion
+      : (document.body.classList.contains('reduce-motion') || Boolean(window.gameApp?.reduceMotion));
+    if (isReduced) delta *= 0.15;
     const effShape = this.getEffectiveShape();
     if (effShape === 'rounded_cube') {
       if (this.value === 1024 && this.ring1) {
@@ -902,9 +903,9 @@ export class Tile3D {
       if (this.blackHoleDisk) this.blackHoleDisk.rotation.z += delta * 3.6;
       if (this.einsteinRing) this.einsteinRing.rotation.y += delta * 0.9;
     } else if (effShape === 'planetary_evolution') {
-      updatePlanetaryTileMesh(this.innerMesh, delta);
+      updatePlanetaryTileMesh(this.innerMesh, delta, now);
     } else if (effShape === 'minecraft_evolution') {
-      updateMinecraftTileMesh(this.innerMesh, delta);
+      updateMinecraftTileMesh(this.innerMesh, delta, now);
     }
 
     if (this.bombRing) {
@@ -915,10 +916,8 @@ export class Tile3D {
     const isHigh = (tileGraphicsQuality === 'high' || window.gameApp?.graphicsQuality === 'high');
     if (isHigh && this.value >= 1024 && !this.isHeld && !this.isSelected) {
       const basePos = getGridPosition(this.layer, this.row, this.col);
-      const dy = Math.abs(this.group.position.y - basePos.y);
-      if (dy < 0.1) {
-        const t = performance.now() * 0.002;
-        this.group.position.y = basePos.y + Math.sin(t + this.id) * 0.012;
+      if (Math.abs(this.group.position.y - basePos.y) < 0.1) {
+        this.group.position.y = basePos.y + Math.sin(now * 0.002 + this.id) * 0.012;
       }
     }
   }
