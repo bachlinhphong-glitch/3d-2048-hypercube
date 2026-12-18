@@ -906,10 +906,8 @@ class GameApp {
       message: msg,
       primaryText: t('rush_btn_retry') || '⚡ Đua Lại',
       secondaryText: t('rush_btn_exit') || 'Thoát Rush',
-      onPrimary: () => { this.hideModal(); this.isAnimating = false; this.startNewGame(false); },
+      onPrimary: () => this.startNewGame(false),
       onSecondary: () => {
-        this.hideModal();
-        this.isAnimating = false;
         if (this.isRushMode) this.toggleRushMode(false);
         this.startNewGame(false);
       }

@@ -161,7 +161,7 @@ function drawBlockFace(tier, faceType, seed) {
   return canvas;
 }
 
-function drawTopWithLabel(baseCanvas, labelText) {
+function drawTopWithLabel(baseCanvas, labelText, isBomb = false) {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 128;
@@ -169,16 +169,22 @@ function drawTopWithLabel(baseCanvas, labelText) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(baseCanvas, 0, 0, 128, 128);
 
+  if (isBomb) {
+    ctx.strokeStyle = '#EF4444';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, 118, 118);
+  }
+
   const label = String(labelText);
-  const fontSize = label.length >= 4 ? 42 : label.length === 3 ? 52 : 64;
+  const fontSize = label.length >= 4 ? 40 : label.length === 3 ? 50 : 62;
   ctx.font = `900 ${fontSize}px "Outfit", "Be Vietnam Pro", monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   ctx.lineWidth = 10;
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+  ctx.strokeStyle = isBomb ? 'rgba(127, 29, 29, 0.92)' : 'rgba(0, 0, 0, 0.85)';
   ctx.strokeText(label, 64, 66);
-  ctx.fillStyle = label === '★' ? '#FDE047' : '#FFFFFF';
+  ctx.fillStyle = label === '★' ? '#FDE047' : isBomb ? '#FECACA' : '#FFFFFF';
   ctx.fillText(label, 64, 66);
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -188,8 +194,8 @@ function drawTopWithLabel(baseCanvas, labelText) {
   return tex;
 }
 
-function getBaseMinecraftMaterials(value, showLabel, isWildcard) {
-  const labelKey = isWildcard ? 'star' : String(value);
+function getBaseMinecraftMaterials(value, showLabel, isWildcard, isBomb = false, bombCountdown = 0) {
+  const labelKey = isWildcard ? 'star' : (isBomb ? `b${value}_${bombCountdown}` : String(value));
   const key = `${labelKey}_${showLabel ? 'lbl' : 'raw'}`;
   if (materialCache.has(key)) return materialCache.get(key);
 
@@ -201,7 +207,8 @@ function getBaseMinecraftMaterials(value, showLabel, isWildcard) {
   const bottomCanvas = tier.id === 'grass' ? drawBlockFace(tier, 'bottom', seed) : sideCanvas;
 
   const sideTex = toNearestTexture(sideCanvas);
-  const topTex = showLabel ? drawTopWithLabel(topBaseCanvas, isWildcard ? '★' : String(value)) : toNearestTexture(topBaseCanvas);
+  const topLabel = isWildcard ? '★' : (isBomb ? `💣${bombCountdown}` : String(value));
+  const topTex = showLabel ? drawTopWithLabel(topBaseCanvas, topLabel, isBomb) : toNearestTexture(topBaseCanvas);
   const bottomTex = tier.id === 'grass' ? toNearestTexture(bottomCanvas) : sideTex;
 
   textureCache.set(`${key}_side`, sideTex);
@@ -238,10 +245,10 @@ function getCachedGeo(key, factory) {
   return geometryCache.get(key);
 }
 
-export function createMinecraftTileMesh(value, { size = 1.4, showLabel = true, isWildcard = false } = {}) {
+export function createMinecraftTileMesh(value, { size = 1.4, showLabel = true, isWildcard = false, isBomb = false, bombCountdown = 0 } = {}) {
   const group = new THREE.Group();
   const tier = getTier(isWildcard ? 4096 : value);
-  const baseMats = getBaseMinecraftMaterials(value, showLabel, isWildcard);
+  const baseMats = getBaseMinecraftMaterials(value, showLabel, isWildcard, isBomb, bombCountdown);
 
   // Clone material wrappers per tile so Tile3D.disposeClonedMaterials & setSliceDim stay isolated
   const sideClone = baseMats[0].clone();

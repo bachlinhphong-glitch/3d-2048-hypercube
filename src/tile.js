@@ -467,13 +467,28 @@ export class Tile3D {
     } else if (effShape === 'planetary_evolution') {
       const is3D = getBoardMode() === '3x3x3';
       const radius = size * 0.39;
-      this.innerMesh = createPlanetaryTileMesh(this.value, { radius, quality: tileGraphicsQuality || 'medium', showLabel: true, isWildcard: this.isWildcard, depthTestLabel: is3D });
+      this.innerMesh = createPlanetaryTileMesh(this.value, {
+        radius,
+        maxRingOuter: size * 0.54,
+        quality: tileGraphicsQuality || 'medium',
+        showLabel: true,
+        isWildcard: this.isWildcard,
+        isBomb: this.isBomb,
+        bombCountdown: this.bombCountdown,
+        depthTestLabel: is3D
+      });
       if (!is3D) this.innerMesh.position.y = Math.max(0, radius - height / 2 + 0.08);
       this.group.add(this.innerMesh);
     } else if (effShape === 'minecraft_evolution') {
       const is3D = getBoardMode() === '3x3x3';
       const cubeSize = is3D ? size * 0.94 : size * 0.88;
-      this.innerMesh = createMinecraftTileMesh(this.value, { size: cubeSize, showLabel: !is3D, isWildcard: this.isWildcard });
+      this.innerMesh = createMinecraftTileMesh(this.value, {
+        size: cubeSize,
+        showLabel: !is3D,
+        isWildcard: this.isWildcard,
+        isBomb: this.isBomb,
+        bombCountdown: this.bombCountdown
+      });
       if (!is3D) this.innerMesh.position.y = (cubeSize - height) / 2;
       this.group.add(this.innerMesh);
       if (is3D) this.addBillboardLabel(size, { scaleFactor: 0.58 });

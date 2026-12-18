@@ -498,13 +498,14 @@ export function _initSpellsAndLifecycleUI() {
     this.registerInteraction();
     this.hudEffects.dismissFirstSwipeGuide();
   };
-  ['pointerdown', 'pointermove', 'keydown', 'touchstart'].forEach((ev) => {
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => {
     window.addEventListener(ev, recordActivity, { passive: true });
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       this.saveGameState(true);
+      this.questManager?.flushTilepediaSave?.();
       this.hiddenTimestamp = Date.now();
       soundManager.suspend();
     } else {
@@ -516,7 +517,10 @@ export function _initSpellsAndLifecycleUI() {
       this.clock?.getDelta();
     }
   });
-  window.addEventListener('beforeunload', () => this.saveGameState(true));
+  window.addEventListener('beforeunload', () => {
+    this.saveGameState(true);
+    this.questManager?.flushTilepediaSave?.();
+  });
 
   this.btnSpellHint = document.getElementById('btn-spell-hint');
   this.btnSpellUndo = document.getElementById('btn-spell-undo');

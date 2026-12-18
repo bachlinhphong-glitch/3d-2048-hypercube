@@ -210,14 +210,24 @@ class SoundManager {
   }
 
   suspend() {
+    if (this.bgmTimer) { clearTimeout(this.bgmTimer); this.bgmTimer = null; }
+    if (this.bgmMelodyTimer) { clearTimeout(this.bgmMelodyTimer); this.bgmMelodyTimer = null; }
     if (this.ctx && this.ctx.state === 'running') {
       try { this.ctx.suspend(); } catch (e) {}
     }
   }
 
   resume() {
-    if (this.ctx && this.ctx.state === 'suspended') {
-      try { this.ctx.resume(); } catch (e) {}
+    if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
+      try {
+        this.ctx.resume().then(() => {
+          if (this.bgmPlaying && !this.bgmTimer && !(typeof document !== 'undefined' && document.hidden)) {
+            this.playNextChillChord();
+          }
+        }).catch(() => {});
+      } catch (e) {}
+    } else if (this.bgmPlaying && !this.bgmTimer && this.ctx?.state === 'running' && !(typeof document !== 'undefined' && document.hidden)) {
+      this.playNextChillChord();
     }
   }
 

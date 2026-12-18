@@ -158,8 +158,8 @@ function getPlanetMaterial(value) {
   return mat;
 }
 
-function getLabelSprite(labelText, depthTest = false) {
-  const key = String(labelText);
+function getLabelSprite(labelText, depthTest = false, isBomb = false) {
+  const key = `${labelText}${isBomb ? '_b' : ''}`;
   let tex = labelTexCache.get(key);
   if (!tex) {
     const canvas = document.createElement('canvas');
@@ -167,21 +167,22 @@ function getLabelSprite(labelText, depthTest = false) {
     canvas.height = 80;
     const ctx = canvas.getContext('2d');
 
-    ctx.fillStyle = 'rgba(10, 14, 24, 0.80)';
+    ctx.fillStyle = isBomb ? 'rgba(127, 29, 29, 0.90)' : 'rgba(10, 14, 24, 0.80)';
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(14, 12, 132, 56, 20);
     else ctx.rect(14, 12, 132, 56);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.strokeStyle = isBomb ? '#EF4444' : 'rgba(255, 255, 255, 0.45)';
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    const fontSize = key.length >= 4 ? 32 : key.length === 3 ? 38 : 42;
+    const text = String(labelText);
+    const fontSize = text.length >= 4 ? 30 : text.length === 3 ? 36 : 42;
     ctx.font = `900 ${fontSize}px "Outfit", "Be Vietnam Pro", sans-serif`;
-    ctx.fillStyle = key === '★' ? '#FDE047' : '#FFFFFF';
+    ctx.fillStyle = text === '★' ? '#FDE047' : isBomb ? '#FECACA' : '#FFFFFF';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(key, 80, 42);
+    ctx.fillText(text, 80, 42);
 
     tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -212,7 +213,7 @@ function getRingGeometry(innerR, outerR, quality) {
   return geoCache.get(key);
 }
 
-export function createPlanetaryTileMesh(value, { radius = 0.62, quality = 'medium', showLabel = true, isWildcard = false, depthTestLabel = false } = {}) {
+export function createPlanetaryTileMesh(value, { radius = 0.62, maxRingOuter = 0.86, quality = 'medium', showLabel = true, isWildcard = false, isBomb = false, bombCountdown = 0, depthTestLabel = false } = {}) {
   const group = new THREE.Group();
   const tier = getTier(isWildcard ? 4096 : value);
 
@@ -236,7 +237,10 @@ export function createPlanetaryTileMesh(value, { radius = 0.62, quality = 'mediu
   }
 
   if (tier.ring) {
-    const ringGeo = getRingGeometry(radius * tier.ring.inner, radius * tier.ring.outer, quality);
+    // Keep rings inside tile half-pitch so adjacent Saturn / Black Hole tiles never clip each other
+    const outerR = Math.min(radius * tier.ring.outer, maxRingOuter);
+    const innerR = Math.min(radius * tier.ring.inner, outerR * 0.72);
+    const ringGeo = getRingGeometry(innerR, outerR, quality);
     const ringMat = new THREE.MeshBasicMaterial({
       color: tier.ring.color,
       transparent: true,
@@ -268,7 +272,8 @@ export function createPlanetaryTileMesh(value, { radius = 0.62, quality = 'mediu
   }
 
   if (showLabel) {
-    const sprite = getLabelSprite(isWildcard ? '★' : String(value), depthTestLabel);
+    const labelText = isWildcard ? '★' : (isBomb ? `💣${bombCountdown}` : String(value));
+    const sprite = getLabelSprite(labelText, depthTestLabel, isBomb);
     sprite.scale.set(radius * 1.35, radius * 0.68, 1);
     sprite.position.y = radius * 1.15;
     group.add(sprite);

@@ -436,15 +436,19 @@ const SUITES = [
           assert(PLANETARY_TIERS[v], `missing planetary tier ${v}`);
           assert(MINECRAFT_TIERS[v], `missing minecraft tier ${v}`);
         }
-        const p1 = createPlanetaryTileMesh(256, { radius: 0.62, quality: 'medium' });
-        const p2 = createPlanetaryTileMesh(256, { radius: 0.62, quality: 'medium' });
+        const p1 = createPlanetaryTileMesh(256, { radius: 0.62, maxRingOuter: 0.86, quality: 'medium' });
+        const p2 = createPlanetaryTileMesh(256, { radius: 0.62, maxRingOuter: 0.86, quality: 'medium' });
         assertEqual(p1.userData.tierId, 'saturn');
         assert(p1.getObjectByName('planet_body').material !== p2.getObjectByName('planet_body').material, 'cloned per-tile planet material');
         assert(p1.getObjectByName('planet_ring'), 'saturn has ring');
+        const bh = createPlanetaryTileMesh(2048, { radius: 0.62, maxRingOuter: 0.86, isBomb: true, bombCountdown: 3 });
+        bh.getObjectByName('planet_ring').geometry.computeBoundingSphere();
+        assert(bh.getObjectByName('planet_ring').geometry.boundingSphere.radius <= 0.87, 'black hole ring stays inside cell pitch');
         updatePlanetaryTileMesh(p1, 0.016);
+        updatePlanetaryTileMesh(bh, 0.016);
 
         const m1 = createMinecraftTileMesh(2048, { size: 1.4, showLabel: true });
-        const m2 = createMinecraftTileMesh(2048, { size: 1.4, showLabel: true });
+        const m2 = createMinecraftTileMesh(2048, { size: 1.4, showLabel: true, isBomb: true, bombCountdown: 2 });
         assertEqual(m1.userData.tierId, 'beacon');
         assert(m1.getObjectByName('mc_beacon_beam'), 'beacon has vertical beam');
         assert(m1.children[0].material[2] !== m2.children[0].material[2], 'cloned per-tile minecraft material');

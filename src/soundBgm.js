@@ -240,7 +240,9 @@ export function startBGM(trackIdx = null) {
 }
 
 export function playNextChillChord() {
-  if (!this.bgmPlaying || !this.ctx) return;
+  if (!this.bgmPlaying || !this.ctx || (typeof document !== 'undefined' && document.hidden) || this.ctx.state !== 'running') {
+    return;
+  }
   const track = this.getBGMTrack();
   const chords = track.chords;
   const chord = chords[this.chordIdx % chords.length];
@@ -312,7 +314,7 @@ export function playNextChillChord() {
   if (chord.melody && chord.melody.length > 0 && Math.random() < 0.75) {
     const delay = 1.0 + Math.random() * (duration - 2.2);
     this.bgmMelodyTimer = setTimeout(() => {
-      if (!this.bgmPlaying || !this.ctx) return;
+      if (!this.bgmPlaying || !this.ctx || (typeof document !== 'undefined' && document.hidden) || this.ctx.state !== 'running') return;
       const mt = this.ctx.currentTime;
       const melFreq = chord.melody[Math.floor(Math.random() * chord.melody.length)];
 
