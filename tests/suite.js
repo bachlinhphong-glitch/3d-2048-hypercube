@@ -454,13 +454,18 @@ const SUITES = [
         const g1 = createMinecraftTileMesh(64, { size: 1.4, showLabel: true });
         const g2 = createMinecraftTileMesh(64, { size: 1.4, showLabel: true, isBomb: true, bombCountdown: 2 });
         assertEqual(g1.userData.tierId, 'gold');
-        assert(g1.getObjectByName('mc_cube').material[2] !== g2.getObjectByName('mc_cube').material[2], 'cloned per-tile minecraft cube material');
+        assertEqual(g1.getObjectByName('mc_cube').geometry.groups.length, 2);
+        assert(g1.getObjectByName('mc_cube').material[1] !== g2.getObjectByName('mc_cube').material[1], 'cloned per-tile minecraft cube material');
         const m1 = createMinecraftTileMesh(2048, { size: 1.4, showLabel: true });
         const m2 = createMinecraftTileMesh(2048, { size: 1.4, showLabel: true, isBomb: true, bombCountdown: 2 });
         assertEqual(m1.userData.tierId, 'beacon');
         assert(m1.getObjectByName('mc_beacon_core') && m1.getObjectByName('mc_beacon_beam'), 'beacon has nether star core & sky beam');
-        assert(m1.getObjectByName('mc_beacon_shell').material[2] !== m2.getObjectByName('mc_beacon_shell').material[2], 'cloned per-tile beacon glass material');
+        assert(m1.getObjectByName('mc_beacon_shell').material[1] !== m2.getObjectByName('mc_beacon_shell').material[1], 'cloned per-tile beacon glass material');
         updateMinecraftTileMesh(m1, 0.016);
+        for (let cd = 1; cd <= 26; cd++) {
+          const bTile = createMinecraftTileMesh(cd % 2 === 0 ? 16 : 32, { size: 1.4, showLabel: true, isBomb: true, bombCountdown: cd });
+          assert(bTile.getObjectByName('mc_cube'), 'bomb cube built');
+        }
 
         disposePlanetaryCache();
         disposeMinecraftCache();

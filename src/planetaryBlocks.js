@@ -50,6 +50,19 @@ function getSharedTex(key, factory) {
   return cache.textures.get(key);
 }
 
+// Precomputed equirectangular longitude trig LUT (eliminates 65k sin/cos calls per planet)
+const MAP_W = 256;
+const MAP_H = 128;
+const COS_PHI = new Float32Array(MAP_W);
+const SIN_PHI = new Float32Array(MAP_W);
+for (let i = 0; i < MAP_W; i++) {
+  const phi = ((i + 0.5) / MAP_W) * Math.PI * 2;
+  COS_PHI[i] = Math.cos(phi);
+  SIN_PHI[i] = Math.sin(phi);
+}
+// Reusable 5-slot pixel output [r, g, b, heightVal, roughVal] — zero per-pixel heap allocations
+const _surf = [0, 0, 0, 0.5, 200];
+
 function hash3(ix, iy, iz, seed) {
   let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(iz, 2147483647) + Math.imul(seed, 1274126177);
   n = (n ^ (n >>> 13)) >>> 0;
@@ -63,14 +76,21 @@ function noise3(x, y, z, seed) {
   const ux = fx * fx * (3 - 2 * fx);
   const uy = fy * fy * (3 - 2 * fy);
   const uz = fz * fz * (3 - 2 * fz);
-  const lerp = (a, b, t) => a + (b - a) * t;
-  return lerp(
-    lerp(lerp(hash3(ix, iy, iz, seed), hash3(ix + 1, iy, iz, seed), ux),
-         lerp(hash3(ix, iy + 1, iz, seed), hash3(ix + 1, iy + 1, iz, seed), ux), uy),
-    lerp(lerp(hash3(ix, iy, iz + 1, seed), hash3(ix + 1, iy, iz + 1, seed), ux),
-         lerp(hash3(ix, iy + 1, iz + 1, seed), hash3(ix + 1, iy + 1, iz + 1, seed), ux), uy),
-    uz
-  );
+  const n000 = hash3(ix, iy, iz, seed);
+  const n100 = hash3(ix + 1, iy, iz, seed);
+  const n010 = hash3(ix, iy + 1, iz, seed);
+  const n110 = hash3(ix + 1, iy + 1, iz, seed);
+  const n001 = hash3(ix, iy, iz + 1, seed);
+  const n101 = hash3(ix + 1, iy, iz + 1, seed);
+  const n011 = hash3(ix, iy + 1, iz + 1, seed);
+  const n111 = hash3(ix + 1, iy + 1, iz + 1, seed);
+  const nx00 = n000 + (n100 - n000) * ux;
+  const nx10 = n010 + (n110 - n010) * ux;
+  const nx01 = n001 + (n101 - n001) * ux;
+  const nx11 = n011 + (n111 - n011) * ux;
+  const nxy0 = nx00 + (nx10 - nx00) * uy;
+  const nxy1 = nx01 + (nx11 - nx01) * uy;
+  return nxy0 + (nxy1 - nxy0) * uz;
 }
 
 function fbm3(x, y, z, seed, octaves = 4) {
@@ -84,111 +104,108 @@ function fbm3(x, y, z, seed, octaves = 4) {
   return sum / norm;
 }
 
-function mixRGB(a, b, t) {
-  const k = Math.max(0, Math.min(1, t));
-  return [
-    Math.round(a[0] + (b[0] - a[0]) * k),
-    Math.round(a[1] + (b[1] - a[1]) * k),
-    Math.round(a[2] + (b[2] - a[2]) * k)
-  ];
+function writeMix(r0, g0, b0, r1, g1, b1, t) {
+  const k = t < 0 ? 0 : t > 1 ? 1 : t;
+  _surf[0] = (r0 + (r1 - r0) * k + 0.5) | 0;
+  _surf[1] = (g0 + (g1 - g0) * k + 0.5) | 0;
+  _surf[2] = (b0 + (b1 - b0) * k + 0.5) | 0;
 }
 
 function samplePlanetSurface(tierId, sx, sy, sz, u, v, seed, craters) {
-  let rgb = [180, 180, 180];
-  let heightVal = 0.5;
-  let roughVal = 200;
+  _surf[0] = 180; _surf[1] = 180; _surf[2] = 180; _surf[3] = 0.5; _surf[4] = 200;
 
   if (tierId === 'moon' || tierId === 'mercury') {
     let n = fbm3(sx * 3.2, sy * 3.2, sz * 3.2, seed, 4);
     for (let c = 0; c < craters.length; c++) {
       const cr = craters[c];
       const dx = sx - cr.x, dy = sy - cr.y, dz = sz - cr.z;
-      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) / cr.rad;
-      if (dist < 1.15) n += dist < 0.82 ? -(0.82 - dist) * 0.34 : (1.15 - dist) * 0.28;
+      const distSq = dx * dx + dy * dy + dz * dz;
+      if (distSq < cr.maxDistSq) {
+        const dist = Math.sqrt(distSq) * cr.invRad;
+        n += dist < 0.82 ? -(0.82 - dist) * 0.34 : (1.15 - dist) * 0.28;
+      }
     }
-    n = Math.max(0, Math.min(1, n));
-    heightVal = n;
-    const dark = tierId === 'mercury' ? [76, 66, 58] : [92, 95, 104];
-    const mid  = tierId === 'mercury' ? [138, 124, 110] : [162, 165, 174];
-    const lit  = tierId === 'mercury' ? [188, 175, 158] : [216, 219, 228];
-    rgb = n < 0.5 ? mixRGB(dark, mid, n * 2) : mixRGB(mid, lit, (n - 0.5) * 2);
+    n = n < 0 ? 0 : n > 1 ? 1 : n;
+    _surf[3] = n;
+    if (tierId === 'mercury') {
+      if (n < 0.5) writeMix(76, 66, 58, 138, 124, 110, n * 2);
+      else writeMix(138, 124, 110, 188, 175, 158, (n - 0.5) * 2);
+    } else if (n < 0.5) writeMix(92, 95, 104, 162, 165, 174, n * 2);
+    else writeMix(162, 165, 174, 216, 219, 228, (n - 0.5) * 2);
   } else if (tierId === 'mars') {
     const n = fbm3(sx * 3.0, sy * 3.0, sz * 3.0, seed, 4);
-    heightVal = n;
-    if (Math.abs(sy) + (n - 0.5) * 0.14 > 0.88) rgb = [242, 245, 250];
-    else rgb = n < 0.48
-      ? mixRGB([112, 38, 18], [186, 74, 38], n / 0.48)
-      : mixRGB([186, 74, 38], [234, 128, 76], (n - 0.48) / 0.52);
+    _surf[3] = n;
+    if (Math.abs(sy) + (n - 0.5) * 0.14 > 0.88) { _surf[0] = 242; _surf[1] = 245; _surf[2] = 250; }
+    else if (n < 0.48) writeMix(112, 38, 18, 186, 74, 38, n / 0.48);
+    else writeMix(186, 74, 38, 234, 128, 76, (n - 0.48) / 0.52);
   } else if (tierId === 'venus') {
     const warp = fbm3(sx * 2.5, sy * 2.5, sz * 2.5, seed, 3);
     const swirl = fbm3(sx * 2.2 + warp * 1.4, sy * 5.0, sz * 2.2 - warp * 1.4, seed + 55, 4);
-    rgb = mixRGB([184, 132, 58], [248, 224, 166], swirl);
+    writeMix(184, 132, 58, 248, 224, 166, swirl);
   } else if (tierId === 'earth') {
     const cont = fbm3(sx * 2.3, sy * 2.3, sz * 2.3, seed, 5);
-    const detail = fbm3(sx * 6.0, sy * 6.0, sz * 6.0, seed + 91, 3);
     if (Math.abs(sy) + (cont - 0.5) * 0.16 > 0.87) {
-      rgb = [240, 248, 255]; heightVal = 0.72; roughVal = 190;
+      _surf[0] = 240; _surf[1] = 248; _surf[2] = 255; _surf[3] = 0.72; _surf[4] = 190;
     } else if (cont < 0.50) {
-      rgb = mixRGB([12, 46, 120], [34, 134, 214], Math.pow(cont / 0.50, 2.2));
-      heightVal = 0.25; roughVal = 65;
+      writeMix(12, 46, 120, 34, 134, 214, Math.pow(cont * 2, 2.2));
+      _surf[3] = 0.25; _surf[4] = 65;
     } else {
-      const elev = (cont - 0.50) / 0.50;
-      heightVal = 0.55 + elev * 0.45; roughVal = 225;
-      if (elev < 0.12) rgb = [210, 195, 140];
-      else if (elev < 0.62) rgb = mixRGB([34, 128, 56], [84, 158, 66], detail);
-      else rgb = mixRGB([126, 114, 98], [235, 240, 246], (elev - 0.62) / 0.38);
+      const elev = (cont - 0.50) * 2;
+      _surf[3] = 0.55 + elev * 0.45; _surf[4] = 225;
+      if (elev < 0.12) { _surf[0] = 210; _surf[1] = 195; _surf[2] = 140; }
+      else if (elev < 0.62) writeMix(34, 128, 56, 84, 158, 66, fbm3(sx * 6.0, sy * 6.0, sz * 6.0, seed + 91, 3));
+      else writeMix(126, 114, 98, 235, 240, 246, (elev - 0.62) / 0.38);
     }
   } else if (tierId === 'neptune' || tierId === 'uranus') {
     const wNoise = fbm3(sx * 2.4, sy * 5.5, sz * 2.4, seed, 4);
     const band = 0.5 + 0.5 * Math.sin(sy * 12 + wNoise * 3.5);
-    rgb = tierId === 'neptune'
-      ? mixRGB([22, 56, 168], [98, 178, 250], band * 0.7 + wNoise * 0.3)
-      : mixRGB([84, 198, 224], [198, 246, 255], band * 0.55 + wNoise * 0.45);
+    if (tierId === 'neptune') writeMix(22, 56, 168, 98, 178, 250, band * 0.7 + wNoise * 0.3);
+    else writeMix(84, 198, 224, 198, 246, 255, band * 0.55 + wNoise * 0.45);
   } else if (tierId === 'saturn') {
     const turb = fbm3(sx * 2.0, sy * 6.5, sz * 2.0, seed, 3);
     const band = 0.5 + 0.5 * Math.sin(sy * 18 + turb * 2.2);
-    rgb = mixRGB([194, 158, 96], [248, 232, 188], band * 0.75 + turb * 0.25);
+    writeMix(194, 158, 96, 248, 232, 188, band * 0.75 + turb * 0.25);
   } else if (tierId === 'jupiter') {
     const warp = fbm3(sx * 2.6, sy * 4.0, sz * 2.6, seed, 4);
     const band = 0.5 + 0.5 * Math.sin(sy * 22 + warp * 4.2);
-    rgb = band < 0.45
-      ? mixRGB([150, 74, 40], [208, 138, 86], band / 0.45)
-      : mixRGB([208, 138, 86], [244, 228, 206], (band - 0.45) / 0.55);
-    const gDist = Math.hypot((u - 0.62) * 3.6, (v - 0.63) * 6.4);
-    if (gDist < 0.42) rgb = mixRGB(rgb, [196, 56, 34], Math.pow(1 - gDist / 0.42, 0.7));
+    if (band < 0.45) writeMix(150, 74, 40, 208, 138, 86, band / 0.45);
+    else writeMix(208, 138, 86, 244, 228, 206, (band - 0.45) / 0.55);
+    const dx = (u - 0.62) * 3.6, dy = (v - 0.63) * 6.4;
+    const gDistSq = dx * dx + dy * dy;
+    if (gDistSq < 0.1764) writeMix(_surf[0], _surf[1], _surf[2], 196, 56, 34, Math.pow(1 - Math.sqrt(gDistSq) / 0.42, 0.7));
   } else if (tierId === 'sun') {
     const gran = fbm3(sx * 5.2, sy * 5.2, sz * 5.2, seed, 4);
-    rgb = gran < 0.45
-      ? mixRGB([220, 62, 0], [255, 152, 16], gran / 0.45)
-      : mixRGB([255, 152, 16], [255, 246, 175], (gran - 0.45) / 0.55);
+    if (gran < 0.45) writeMix(220, 62, 0, 255, 152, 16, gran / 0.45);
+    else writeMix(255, 152, 16, 255, 246, 175, (gran - 0.45) / 0.55);
   } else if (tierId === 'supernova') {
     const neb = fbm3(sx * 4.2, sy * 4.2, sz * 4.2, seed, 4);
-    rgb = neb < 0.5
-      ? mixRGB([126, 34, 206], [56, 189, 248], neb * 2)
-      : mixRGB([56, 189, 248], [255, 255, 255], (neb - 0.5) * 2);
+    if (neb < 0.5) writeMix(126, 34, 206, 56, 189, 248, neb * 2);
+    else writeMix(56, 189, 248, 255, 255, 255, (neb - 0.5) * 2);
   }
-  return { rgb, heightVal, roughVal };
 }
 
 function buildSphericalPlanetMaps(value) {
   const tier = getTier(value);
-  const w = 256, h = 128;
+  const w = MAP_W, h = MAP_H;
   const seed = value * 131 + 17;
 
   const colCanvas = document.createElement('canvas');
   colCanvas.width = w; colCanvas.height = h;
   const colCtx = colCanvas.getContext('2d');
   const colImg = colCtx.createImageData(w, h);
+  const colData = colImg.data;
 
   const bumpCanvas = tier.bumpScale ? document.createElement('canvas') : null;
   if (bumpCanvas) { bumpCanvas.width = w; bumpCanvas.height = h; }
   const bumpCtx = bumpCanvas ? bumpCanvas.getContext('2d') : null;
   const bumpImg = bumpCtx ? bumpCtx.createImageData(w, h) : null;
+  const bumpData = bumpImg ? bumpImg.data : null;
 
   const roughCanvas = tier.id === 'earth' ? document.createElement('canvas') : null;
   if (roughCanvas) { roughCanvas.width = w; roughCanvas.height = h; }
   const roughCtx = roughCanvas ? roughCanvas.getContext('2d') : null;
   const roughImg = roughCtx ? roughCtx.createImageData(w, h) : null;
+  const roughData = roughImg ? roughImg.data : null;
 
   const craters = [];
   if (tier.id === 'moon' || tier.id === 'mercury') {
@@ -197,7 +214,9 @@ function buildSphericalPlanetMaps(value) {
       const a = hash3(i, 1, 2, seed) * Math.PI * 2;
       const z = hash3(i, 3, 4, seed) * 2 - 1;
       const rxy = Math.sqrt(Math.max(0, 1 - z * z));
-      craters.push({ x: rxy * Math.cos(a), y: z, z: rxy * Math.sin(a), rad: 0.14 + hash3(i, 5, 6, seed) * 0.22 });
+      const rad = 0.14 + hash3(i, 5, 6, seed) * 0.22;
+      const maxD = 1.15 * rad;
+      craters.push({ x: rxy * Math.cos(a), y: z, z: rxy * Math.sin(a), invRad: 1 / rad, maxDistSq: maxD * maxD });
     }
   }
 
@@ -205,20 +224,17 @@ function buildSphericalPlanetMaps(value) {
     const v = (py + 0.5) / h;
     const theta = v * Math.PI;
     const sinT = Math.sin(theta), cosT = Math.cos(theta);
+    const rowOff = py * w;
     for (let px = 0; px < w; px++) {
-      const u = (px + 0.5) / w;
-      const phi = u * Math.PI * 2;
-      const { rgb, heightVal, roughVal } = samplePlanetSurface(
-        tier.id, sinT * Math.cos(phi), cosT, sinT * Math.sin(phi), u, v, seed, craters
-      );
-      const idx = (py * w + px) * 4;
-      colImg.data[idx] = rgb[0]; colImg.data[idx + 1] = rgb[1]; colImg.data[idx + 2] = rgb[2]; colImg.data[idx + 3] = 255;
-      if (bumpImg) {
-        const b = Math.round(heightVal * 255);
-        bumpImg.data[idx] = bumpImg.data[idx + 1] = bumpImg.data[idx + 2] = b; bumpImg.data[idx + 3] = 255;
+      samplePlanetSurface(tier.id, sinT * COS_PHI[px], cosT, sinT * SIN_PHI[px], (px + 0.5) / w, v, seed, craters);
+      const idx = (rowOff + px) * 4;
+      colData[idx] = _surf[0]; colData[idx + 1] = _surf[1]; colData[idx + 2] = _surf[2]; colData[idx + 3] = 255;
+      if (bumpData) {
+        const b = (_surf[3] * 255 + 0.5) | 0;
+        bumpData[idx] = bumpData[idx + 1] = bumpData[idx + 2] = b; bumpData[idx + 3] = 255;
       }
-      if (roughImg) {
-        roughImg.data[idx] = roughImg.data[idx + 1] = roughImg.data[idx + 2] = roughVal; roughImg.data[idx + 3] = 255;
+      if (roughData) {
+        roughData[idx] = roughData[idx + 1] = roughData[idx + 2] = _surf[4]; roughData[idx + 3] = 255;
       }
     }
   }
@@ -232,20 +248,21 @@ function buildSphericalPlanetMaps(value) {
 function getEarthCloudMaterial() {
   return getSharedMat('pl_earth_clouds_mat', () => {
     const tex = getSharedTex('pl_earth_clouds_tex', () => {
-      const w = 256, h = 128;
+      const w = MAP_W, h = MAP_H;
       const canvas = document.createElement('canvas');
       canvas.width = w; canvas.height = h;
       const ctx = canvas.getContext('2d');
       const img = ctx.createImageData(w, h);
+      const data = img.data;
       for (let py = 0; py < h; py++) {
         const theta = ((py + 0.5) / h) * Math.PI;
-        const sinT = Math.sin(theta), cosT = Math.cos(theta);
+        const sinT38 = Math.sin(theta) * 3.8, cosT38 = Math.cos(theta) * 3.8;
+        const rowOff = py * w;
         for (let px = 0; px < w; px++) {
-          const phi = ((px + 0.5) / w) * Math.PI * 2;
-          const n = fbm3(sinT * Math.cos(phi) * 3.8, cosT * 3.8, sinT * Math.sin(phi) * 3.8, 709, 4);
-          const alpha = n > 0.54 ? Math.min(220, Math.round(((n - 0.54) / 0.30) * 235)) : 0;
-          const idx = (py * w + px) * 4;
-          img.data[idx] = img.data[idx + 1] = img.data[idx + 2] = 255; img.data[idx + 3] = alpha;
+          const n = fbm3(sinT38 * COS_PHI[px], cosT38, sinT38 * SIN_PHI[px], 709, 4);
+          const alpha = n > 0.54 ? Math.min(220, (((n - 0.54) / 0.30) * 235 + 0.5) | 0) : 0;
+          const idx = (rowOff + px) * 4;
+          data[idx] = data[idx + 1] = data[idx + 2] = 255; data[idx + 3] = alpha;
         }
       }
       ctx.putImageData(img, 0, 0);

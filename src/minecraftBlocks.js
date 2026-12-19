@@ -22,10 +22,14 @@ export const MINECRAFT_TIERS = Object.freeze({
   4096: { id: 'end_core',    name: 'End Core',    roughness: 0.28, metalness: 0.45, bumpScale: 0.026, emissiveIntensity: 1.40 }
 });
 
+const MAX_BOMB_TOP_CACHE = 24;
+
 const cache = {
   textures: new Map(),
   materials: new Map(),
-  geometries: new Map()
+  geometries: new Map(),
+  baseFaces: new Map(),
+  bombTops: new Map()
 };
 
 function getTier(value) {
@@ -381,47 +385,115 @@ function buildTopLabeledTexture(albedo16, labelText, isBomb = false) {
   return tex;
 }
 
-function getCubeMaterials(value, showLabel, isWildcard, isBomb, bombCountdown) {
-  const labelKey = isWildcard ? 'star' : (isBomb ? `b${value}_${bombCountdown}` : String(value));
-  const key = `mc_mats_${labelKey}_${showLabel ? 1 : 0}`;
-  return getSharedMat(key, () => {
-    const effVal = isWildcard ? 4096 : value;
-    const tier = getTier(effVal);
-    const seed = effVal * 31 + 7;
+function makeFaceMat(tier, map, bump, rough, emMap) {
+  const props = { map, roughness: 1.0, roughnessMap: rough, metalness: tier.metalness };
+  if (bump) { props.bumpMap = bump; props.bumpScale = tier.bumpScale; }
+  if (emMap) {
+    props.emissive = new THREE.Color(0xFFFFFF);
+    props.emissiveMap = emMap;
+    props.emissiveIntensity = tier.emissiveIntensity ?? 1.0;
+  }
+  if (tier.clearcoat) {
+    return new THREE.MeshPhysicalMaterial({ ...props, clearcoat: tier.clearcoat, clearcoatRoughness: 0.12 });
+  }
+  return new THREE.MeshStandardMaterial(props);
+}
 
-    const sideMaps = buildFaceMaps16(tier, 'side', seed);
-    const topMaps = tier.id === 'grass' ? buildFaceMaps16(tier, 'top', seed) : sideMaps;
-    const botMaps = tier.id === 'grass' ? buildFaceMaps16(tier, 'bottom', seed) : sideMaps;
+// Built ONCE per tier (12 total) so Rush bomb countdown ticks never re-run getImageData or duplicate side/bottom materials
+function getBaseFaceSet(tier, effVal) {
+  if (cache.baseFaces.has(tier.id)) return cache.baseFaces.get(tier.id);
+  const seed = effVal * 31 + 7;
+  const sideMaps = buildFaceMaps16(tier, 'side', seed);
+  const topMaps = tier.id === 'grass' ? buildFaceMaps16(tier, 'top', seed) : sideMaps;
+  const botMaps = tier.id === 'grass' ? buildFaceMaps16(tier, 'bottom', seed) : sideMaps;
 
-    const sideTex = getSharedTex(`mc_${tier.id}_side`, () => makePixelTexture(sideMaps.albedo, true));
-    const topLabel = isWildcard ? '★' : (isBomb ? `💣${bombCountdown}` : String(value));
-    const topTex = getSharedTex(`${key}_top`, () => (showLabel ? buildTopLabeledTexture(topMaps.albedo, topLabel, isBomb) : makePixelTexture(topMaps.albedo, true)));
-    const botTex = tier.id === 'grass' ? getSharedTex('mc_grass_bot', () => makePixelTexture(botMaps.albedo, true)) : sideTex;
+  const sideTex = getSharedTex(`mc_${tier.id}_side`, () => makePixelTexture(sideMaps.albedo, true));
+  const botTex = tier.id === 'grass' ? getSharedTex('mc_grass_bot', () => makePixelTexture(botMaps.albedo, true)) : sideTex;
+  const sideEm = sideMaps.emissive ? getSharedTex(`mc_${tier.id}_em`, () => makePixelTexture(sideMaps.emissive, true)) : null;
+  const { bump: sideBumpCanvas, rough: sideRoughCanvas } = buildBumpAndRoughness16(sideMaps.albedo, tier.roughness);
+  const sideBump = tier.bumpScale ? getSharedTex(`mc_${tier.id}_bump`, () => makePixelTexture(sideBumpCanvas, false)) : null;
+  const sideRough = getSharedTex(`mc_${tier.id}_rough`, () => makePixelTexture(sideRoughCanvas, false));
 
-    const sideEm = sideMaps.emissive ? getSharedTex(`mc_${tier.id}_em`, () => makePixelTexture(sideMaps.emissive, true)) : null;
-    const { bump: sideBumpCanvas, rough: sideRoughCanvas } = buildBumpAndRoughness16(sideMaps.albedo, tier.roughness);
-    const sideBump = tier.bumpScale ? getSharedTex(`mc_${tier.id}_bump`, () => makePixelTexture(sideBumpCanvas, false)) : null;
-    const sideRough = getSharedTex(`mc_${tier.id}_rough`, () => makePixelTexture(sideRoughCanvas, false));
+  const sideMat = getSharedMat(`mc_${tier.id}_side_mat`, () => makeFaceMat(tier, sideTex, sideBump, sideRough, sideEm));
+  const botMat = tier.id === 'grass'
+    ? getSharedMat('mc_grass_bot_mat', () => makeFaceMat(tier, botTex, sideBump, sideRough, null))
+    : sideMat;
 
-    const makeFaceMat = (map, bump, rough, emMap) => {
-      const props = { map, roughness: 1.0, roughnessMap: rough, metalness: tier.metalness };
-      if (bump) { props.bumpMap = bump; props.bumpScale = tier.bumpScale; }
-      if (emMap) {
-        props.emissive = new THREE.Color(0xFFFFFF);
-        props.emissiveMap = emMap;
-        props.emissiveIntensity = tier.emissiveIntensity ?? 1.0;
-      }
-      if (tier.clearcoat) {
-        return new THREE.MeshPhysicalMaterial({ ...props, clearcoat: tier.clearcoat, clearcoatRoughness: 0.12 });
-      }
-      return new THREE.MeshStandardMaterial(props);
-    };
+  const set = { sideMat, botMat, sideBump, sideRough, sideEm, topAlbedo16: topMaps.albedo };
+  cache.baseFaces.set(tier.id, set);
+  return set;
+}
 
-    const sideMat = makeFaceMat(sideTex, sideBump, sideRough, sideEm);
-    const topMat = makeFaceMat(topTex, sideBump, sideRough, sideEm);
-    const botMat = tier.id === 'grass' ? makeFaceMat(botTex, sideBump, sideRough, null) : sideMat;
-    return [sideMat, sideMat, topMat, botMat, sideMat, sideMat];
+function getBoundedBombTopMat(key, buildEntry) {
+  const existing = cache.bombTops.get(key);
+  if (existing) {
+    cache.bombTops.delete(key);
+    cache.bombTops.set(key, existing);
+    return existing.mat;
+  }
+  const entry = buildEntry();
+  cache.bombTops.set(key, entry);
+  if (cache.bombTops.size > MAX_BOMB_TOP_CACHE) {
+    const oldestKey = cache.bombTops.keys().next().value;
+    const oldest = cache.bombTops.get(oldestKey);
+    cache.bombTops.delete(oldestKey);
+    oldest.mat.dispose();
+    oldest.tex.dispose();
+  }
+  return entry.mat;
+}
+
+// Reorder BoxGeometry index groups so Three.js emits 2 draw calls per cube (3 for Grass) instead of 6
+function getMergedBoxGeometry(size, separateBottom = false) {
+  const key = `mc_mbox_${size.toFixed(3)}_${separateBottom ? 3 : 2}`;
+  return getSharedGeo(key, () => {
+    const geo = new THREE.BoxGeometry(size, size, size);
+    const src = geo.index.array;
+    const out = new Uint16Array(36);
+    out.set(src.subarray(0, 12), 0);   // +X, -X
+    out.set(src.subarray(24, 36), 12); // +Z, -Z
+    geo.clearGroups();
+    if (separateBottom) {
+      out.set(src.subarray(12, 18), 24); // +Y top
+      out.set(src.subarray(18, 24), 30); // -Y bottom
+      geo.addGroup(0, 24, 0);
+      geo.addGroup(24, 6, 1);
+      geo.addGroup(30, 6, 2);
+    } else {
+      out.set(src.subarray(18, 24), 24); // -Y bottom merged into sides
+      out.set(src.subarray(12, 18), 30); // +Y top
+      geo.addGroup(0, 30, 0);
+      geo.addGroup(30, 6, 1);
+    }
+    geo.setIndex(new THREE.BufferAttribute(out, 1));
+    return geo;
   });
+}
+
+function getCubeMaterials(value, showLabel, isWildcard, isBomb, bombCountdown) {
+  const effVal = isWildcard ? 4096 : value;
+  const tier = getTier(effVal);
+  const base = getBaseFaceSet(tier, effVal);
+  const isGrass = tier.id === 'grass';
+
+  if (!showLabel) {
+    if (!isGrass) return base.sideMat;
+    const topMat = getSharedMat('mc_grass_top_raw', () => makeFaceMat(tier, getSharedTex('mc_grass_top_raw_tex', () => makePixelTexture(base.topAlbedo16, true)), base.sideBump, base.sideRough, base.sideEm));
+    return [base.sideMat, topMat, base.botMat];
+  }
+
+  const topLabel = isWildcard ? '★' : (isBomb ? `💣${bombCountdown}` : String(value));
+  const topMat = isBomb
+    ? getBoundedBombTopMat(`b_${tier.id}_${bombCountdown}`, () => {
+        const tex = buildTopLabeledTexture(base.topAlbedo16, topLabel, true);
+        return { tex, mat: makeFaceMat(tier, tex, base.sideBump, base.sideRough, base.sideEm) };
+      })
+    : getSharedMat(`mc_top_${isWildcard ? 'star' : value}`, () => {
+        const tex = getSharedTex(`mc_top_tex_${isWildcard ? 'star' : value}`, () => buildTopLabeledTexture(base.topAlbedo16, topLabel, false));
+        return makeFaceMat(tier, tex, base.sideBump, base.sideRough, base.sideEm);
+      });
+
+  return isGrass ? [base.sideMat, topMat, base.botMat] : [base.sideMat, topMat];
 }
 
 function buildGlassFrameTexture(labelText, showLabel, isBomb = false) {
@@ -472,16 +544,21 @@ function buildBeaconGroup(size, value, showLabel, isBomb, bombCountdown) {
     map: getSharedTex('mc_beacon_glass_side_tex', () => buildGlassFrameTexture('', false)),
     transparent: true, roughness: 0.08, metalness: 0.05, clearcoat: 1.0, depthWrite: false
   })).clone();
-  const topGlass = showLabel
-    ? getSharedMat(`mc_beacon_glass_top_${labelText}`, () => new THREE.MeshStandardMaterial({
-        map: getSharedTex(`mc_beacon_glass_top_tex_${labelText}`, () => buildGlassFrameTexture(labelText, true, isBomb)),
-        transparent: true, roughness: 0.12, depthWrite: false
-      })).clone()
-    : sideGlass;
+  const topGlass = !showLabel
+    ? sideGlass
+    : isBomb
+      ? getBoundedBombTopMat(`beacon_b_${bombCountdown}`, () => {
+          const tex = buildGlassFrameTexture(labelText, true, true);
+          return { tex, mat: new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.12, depthWrite: false }) };
+        }).clone()
+      : getSharedMat(`mc_beacon_glass_top_${labelText}`, () => new THREE.MeshStandardMaterial({
+          map: getSharedTex(`mc_beacon_glass_top_tex_${labelText}`, () => buildGlassFrameTexture(labelText, true, false)),
+          transparent: true, roughness: 0.12, depthWrite: false
+        })).clone();
 
   const shell = new THREE.Mesh(
-    getSharedGeo(`mc_box_${szKey}`, () => new THREE.BoxGeometry(size, size, size)),
-    [sideGlass, sideGlass, topGlass, sideGlass, sideGlass, sideGlass]
+    getMergedBoxGeometry(size, false),
+    showLabel ? [sideGlass, topGlass] : sideGlass
   );
   shell.name = 'mc_beacon_shell';
   group.add(shell);
@@ -518,7 +595,7 @@ export function createMinecraftTileMesh(value, { size = 1.4, showLabel = true, i
     group = buildBeaconGroup(size, value, showLabel, isBomb, bombCountdown);
   } else {
     group = new THREE.Group();
-    const boxGeo = getSharedGeo(`mc_box_${szKey}`, () => new THREE.BoxGeometry(size, size, size));
+    const boxGeo = getMergedBoxGeometry(size, tier.id === 'grass');
     const cube = new THREE.Mesh(boxGeo, cloneMaterialEntry(getCubeMaterials(value, showLabel, isWildcard, isBomb, bombCountdown)));
     cube.name = 'mc_cube';
     cube.castShadow = true;
@@ -579,6 +656,12 @@ export function disposeMinecraftCache() {
     }
   }
   cache.materials.clear();
+  for (const entry of cache.bombTops.values()) {
+    entry.mat.dispose();
+    entry.tex.dispose();
+  }
+  cache.bombTops.clear();
+  cache.baseFaces.clear();
   for (const tex of cache.textures.values()) tex.dispose();
   cache.textures.clear();
   for (const geo of cache.geometries.values()) geo.dispose();

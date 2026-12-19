@@ -311,7 +311,9 @@ class GameApp {
     this.particleSystem?.setHyperNeon?.(isNeon);
     textureManager.setHyperNeon?.(isNeon);
     this.telemetry.setVisible(normalized === 'telemetry');
-    this._forEachTile3D(this.tiles3D, (tile) => tile.buildGeometry());
+    if (this.currentShape !== 'planetary_evolution' && this.currentShape !== 'minecraft_evolution') {
+      this._forEachTile3D(this.tiles3D, (tile) => tile.buildGeometry());
+    }
   }
 
   setThemePreference(pref) {
@@ -623,6 +625,8 @@ class GameApp {
 
   handleContextRestored() {
     textureManager.disposeAll();
+    disposePlanetaryCache();
+    disposeMinecraftCache();
     this._forEachTile3D(this.tiles3D, (tile) => tile.buildGeometry());
     this.board?.createBoard?.();
     this.sceneManager?.resetCamera();
