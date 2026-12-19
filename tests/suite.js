@@ -29,6 +29,7 @@ import { PLANETARY_TIERS, createPlanetaryTileMesh, updatePlanetaryTileMesh, disp
 import { MINECRAFT_TIERS, createMinecraftTileMesh, updateMinecraftTileMesh, disposeMinecraftCache } from '../src/minecraftBlocks.js';
 import { getSharedRoundedBox } from '../src/tileGeometries.js';
 import { textureManager } from '../src/textureManager.js';
+import { Board } from '../src/board.js';
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg || 'Assertion failed');
@@ -485,6 +486,18 @@ const SUITES = [
         assert(textureManager.textureCache.size <= 24, `expected bounded bomb textures <= 24, got ${textureManager.textureCache.size}`);
         assert(textureManager.materialCache.size <= 24, `expected bounded bomb materials <= 24, got ${textureManager.materialCache.size}`);
         textureManager.disposeAll();
+      }],
+      ['Board 4x4 instances rims and 16 tile contact shadows with dirty-checked sync', () => {
+        const board = new Board('4x4', 'galaxy');
+        assert(board.contactShadows && board.contactShadows.isInstancedMesh, '4x4 board creates single instanced contact shadow mesh');
+        assertEqual(board.contactShadows.visible, false);
+        const instancedMeshes = board.group.children.filter((c) => c.isInstancedMesh);
+        assertEqual(instancedMeshes.length, 4, 'rims + borders + slots + contactShadows are all instanced');
+        const mockGrid = [[[{ _disposed: false, group: { visible: true, position: { x: -2.7, y: 0.45, z: -2.7 }, scale: { x: 1, y: 1, z: 1 } } }]]];
+        board.syncContactShadows(mockGrid);
+        assertEqual(board.contactShadows.visible, true);
+        assertEqual(board.contactShadows.count, 1);
+        board.dispose();
       }],
       ['TILE_STYLES, BOSS_SHADERS & BGM_TRACKS define all required tiers/shaders/tracks', () => {
         const tiers = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384];

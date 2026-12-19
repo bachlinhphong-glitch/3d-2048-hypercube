@@ -35,10 +35,14 @@ export function reconcileSceneTiles(newlySpawnedTile = null) {
           if (tile3D.value !== logicTile.value) tile3D.upgradeTo(logicTile.value);
           tile3D.setBombState(logicTile.isBomb, logicTile.bombCountdown);
           if (tile3D !== newlySpawnedTile) {
+            tile3D.setHeld(false);
+            tile3D.isSelected = false;
+            tile3D.isHovered = false;
             tile3D.layer = l;
             tile3D.row = r;
             tile3D.col = c;
             const targetPos = getGridPosition(l, r, c);
+            tile3D._baseY = targetPos.y;
             tile3D.group.position.set(targetPos.x, targetPos.y, targetPos.z);
             tile3D.group.scale.set(1, 1, 1);
             tile3D.group.rotation.set(0, 0, 0);
@@ -49,7 +53,9 @@ export function reconcileSceneTiles(newlySpawnedTile = null) {
     }
   }
 
-  for (const child of [...this.sceneManager.scene.children]) {
+  const children = this.sceneManager.scene.children;
+  for (let i = children.length - 1; i >= 0; i--) {
+    const child = children[i];
     if (!child?.userData?.isTile3D) continue;
     const inst = child.userData.tileInstance;
     if (!validGroups.has(child) || inst?._disposed) {
@@ -102,33 +108,8 @@ export function _disposeUnmergedSources(merges) {
 export function _prepareMoveSlides(result, moveContext) {
   const slideDuration = this.graphicsQuality === 'high' ? 0.082 : 0.076;
   const slideMs = Math.round(slideDuration * 1000) + 120;
-  const toAnimPromise = (tween) => {
-    if (!tween || typeof tween.then !== 'function') return Promise.resolve();
-    return new Promise((resolve) => {
-      let done = false;
-      let fallbackTimer = null;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
-        resolve();
-      };
-      try {
-        tween.then(finish);
-        if (typeof tween.eventCallback === 'function') {
-          const prev = tween.eventCallback('onInterrupt');
-          tween.eventCallback('onInterrupt', () => {
-            if (typeof prev === 'function') try { prev(); } catch {}
-            finish();
-          });
-        }
-      } catch { finish(); }
-      fallbackTimer = setTimeout(finish, slideMs);
-    });
-  };
-
-  const animations = [];
   this._activeSlideTweens = [];
+  let lastTween = null;
   const oldTiles3D = this.tiles3D.map((layer) => layer.map((row) => [...row]));
   this.tiles3D = this.createEmptyTileGrid();
 
@@ -136,8 +117,10 @@ export function _prepareMoveSlides(result, moveContext) {
     const tile3D = oldTiles3D[m.from.l][m.from.r][m.from.c];
     if (!tile3D) return;
     const tween = tile3D.slideTo(m.to.l, m.to.r, m.to.c, slideDuration);
-    animations.push(toAnimPromise(tween));
-    if (tween) this._activeSlideTweens.push(tween);
+    if (tween) {
+      this._activeSlideTweens.push(tween);
+      lastTween = tween;
+    }
 
     if (!m.mergedInto) {
       this.tiles3D[m.to.l][m.to.r][m.to.c] = tile3D;
@@ -186,7 +169,29 @@ export function _prepareMoveSlides(result, moveContext) {
   moveContext.mergesToProcess.forEach((m) => activeSet.add(m.sourceTile));
   this._forEachTile3D(oldTiles3D, (oldT) => { if (!activeSet.has(oldT)) oldT.dispose(true); });
 
-  return animations;
+  if (!lastTween || typeof lastTween.then !== 'function') return [];
+  // All moving tiles share the exact same slideDuration, so 1 Promise + 1 fallback timer replaces up to 16 timers/swipe
+  return [new Promise((resolve) => {
+    let done = false;
+    let fallbackTimer = null;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+      resolve();
+    };
+    try {
+      lastTween.then(finish);
+      if (typeof lastTween.eventCallback === 'function') {
+        const prev = lastTween.eventCallback('onInterrupt');
+        lastTween.eventCallback('onInterrupt', () => {
+          if (typeof prev === 'function') try { prev(); } catch {}
+          finish();
+        });
+      }
+    } catch { finish(); }
+    fallbackTimer = setTimeout(finish, slideMs);
+  })];
 }
 
 export function _processMoveMerges(mergesToProcess, result, prevStreak) {
@@ -329,23 +334,6 @@ export function _armMoveWatchdog(moveToken, moveContext) {
   }, 450);
 }
 
-export function _snapTilesAfterMove(newlySpawnedTile) {
-  this._forEachTile3D(this.tiles3D, (tile, l, r, c) => {
-    if (!tile.group) return;
-    tile.setHeld(false);
-    tile.isSelected = false;
-    tile.isHovered = false;
-    const pos = getGridPosition(l, r, c);
-    if (Math.hypot(tile.group.position.x - pos.x, tile.group.position.y - pos.y, tile.group.position.z - pos.z) > 0.04) {
-      tile.group.position.set(pos.x, pos.y, pos.z);
-    }
-    tile.group.rotation.set(0, 0, 0);
-    if (tile !== newlySpawnedTile && (tile.group.scale.x < 0.8 || tile.group.scale.y < 0.8 || tile.group.scale.z < 0.8)) {
-      tile.group.scale.set(1, 1, 1);
-    }
-  });
-}
-
 export function _showVictoryModal(isGameOver) {
   soundManager.playWin();
   this.saveGameState();
@@ -440,7 +428,6 @@ export async function handleMove(direction) {
     this.gameLogic.gameOver = isGameOver;
     this.dailyStreak.recordMove();
     this.updateDangerState();
-    this._snapTilesAfterMove(newlySpawnedTile);
 
     if (result.won && !this.isBossRaid) {
       this._showVictoryModal(isGameOver);

@@ -621,8 +621,8 @@
   gap: 8px;
   padding: 10px 16px;
   background: rgba(22, 22, 26, 0.94);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
   border: 1.5px solid rgba(192, 132, 252, 0.35);
   border-radius: 20px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 24px rgba(192, 132, 252, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.15);
@@ -1474,14 +1474,14 @@ body.in-app-browser .spell-bar {
   left: 50%;
   transform: translateX(-50%);
   width: min(90%, 460px);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
   display: flex;
   align-items: center;
   z-index: 25;
   pointer-events: auto;
   transition: all 0.3s ease;
   background: rgba(20, 20, 24, 0.88);
-  backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(12px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 9999px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 12px 36px rgba(0, 0, 0, 0.45);
@@ -1534,8 +1534,8 @@ body.in-app-browser .spell-bar {
   z-index: 80;
   white-space: nowrap;
   background: rgba(24, 24, 28, 0.92);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 9999px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 14px 40px rgba(0, 0, 0, 0.45);
@@ -1555,11 +1555,11 @@ body.in-app-browser .spell-bar {
   display: flex;
   align-items: center;
   gap: 14px;
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
   will-change: transform, opacity;
   user-select: none;
   background: rgba(24, 24, 28, 0.92);
-  backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(12px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 9999px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 14px 40px rgba(0, 0, 0, 0.45);
@@ -1923,8 +1923,8 @@ body.in-app-browser .spell-bar {
   border-bottom: 2px solid #0f131e;
   z-index: 20;
   background: rgba(22, 22, 26, 0.78);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 22px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 32px rgba(0, 0, 0, 0.35);
@@ -1943,8 +1943,8 @@ body.in-app-browser .spell-bar {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   background: rgba(28, 28, 30, 0.8);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 26px;
   padding: 6px 10px;
@@ -3131,4 +3131,19 @@ body.fever-active #score-badge {
 .icon-16 {
   width: 16px;
   height: 16px;
+}
+
+/* Low-graphics mode: eliminate live WebGL backdrop-filter readback on weak mobile/integrated GPUs */
+body.graphics-low .header-bar,
+body.graphics-low .spell-bar,
+body.graphics-low .boss-hud,
+body.graphics-low .swap-hud-card,
+body.graphics-low .spell-toast,
+body.graphics-low .game-entrance-toast,
+body.graphics-low .slice-controls,
+body.graphics-low .apple-glass-dropdown,
+body.graphics-low .telemetry-panel {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(18, 22, 30, 0.94);
 }

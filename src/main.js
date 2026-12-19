@@ -25,7 +25,7 @@ import { TelemetryController } from './telemetry.js';
 import { DpadController } from './dpadController.js';
 
 import { initUI, _initModalsAndLangUI, _initAudioUI, _initModesUI, _initShapeDropdownUI, _initThemeAndDpadUI, _initSpellsAndLifecycleUI, initZenMode, initCameraLock, setupModeConfirmModal, openModeConfirmModal, updateDynamicLanguageTexts } from './uiBinder.js';
-import { reconcileSceneTiles, settleInFlightAnimations, _disposeUnmergedSources, _prepareMoveSlides, _processMoveMerges, _handleNoMovesOutcome, _armMoveWatchdog, _snapTilesAfterMove, _showVictoryModal, handleMove } from './moveEngine.js';
+import { reconcileSceneTiles, settleInFlightAnimations, _disposeUnmergedSources, _prepareMoveSlides, _processMoveMerges, _handleNoMovesOutcome, _armMoveWatchdog, _showVictoryModal, handleMove } from './moveEngine.js';
 
 export { SHAPE_NAMES, SHAPE_I18N_KEYS, GAME_OVER_MEMES };
 
@@ -145,9 +145,10 @@ class GameApp {
     try {
       this.sceneManager = new SceneManager(this.container, this.currentTheme, this.graphicsQuality);
       this.particleSystem = new ParticleSystem(this.sceneManager.scene);
-      this.board = new Board(this.mode, this.currentTheme);
       textureManager.setTheme(this.currentTheme);
+      this.board = new Board(this.mode, this.currentTheme);
       this.sceneManager.scene.add(this.board.group);
+      document.body.classList.toggle('graphics-low', this.graphicsQuality === 'low');
 
       this.bossManager = new BossManager(this);
       this.boss3D = this.bossManager.boss3D;
@@ -303,8 +304,8 @@ class GameApp {
     if (this.isBossRaid) document.body.classList.add('in-boss-mode');
 
     this.sceneManager?.setTheme?.(normalized);
-    this.board?.setTheme?.(normalized);
     textureManager.setTheme(normalized);
+    this.board?.setTheme?.(normalized);
 
     const isNeon = normalized === 'neon';
     this.particleSystem?.setHyperNeon?.(isNeon);
@@ -626,8 +627,8 @@ class GameApp {
     textureManager.disposeAll();
     disposePlanetaryCache();
     disposeMinecraftCache();
+    this.board?.setMode?.(this.mode);
     this._forEachTile3D(this.tiles3D, (tile) => tile.buildGeometry());
-    this.board?.createBoard?.();
     this.sceneManager?.resetCamera();
     this.isAnimating = false;
     this.showSpellToast(t('webgl_recovered_toast') || '⚡ Đã khôi phục WebGL!');
@@ -636,6 +637,7 @@ class GameApp {
   setGraphicsQuality(quality) {
     this.graphicsQuality = quality;
     setTileGraphicsQuality(quality);
+    document.body.classList.toggle('graphics-low', quality === 'low');
     this.targetFps = quality === 'low' ? '30' : quality === 'medium' ? '60' : '120';
     safeStorageSet('3d2048_graphics_quality', quality);
     safeStorageSet('3d2048_target_fps', this.targetFps);
@@ -771,7 +773,6 @@ class GameApp {
   _processMoveMerges(...args) { return _processMoveMerges.call(this, ...args); }
   _handleNoMovesOutcome(...args) { return _handleNoMovesOutcome.call(this, ...args); }
   _armMoveWatchdog(...args) { return _armMoveWatchdog.call(this, ...args); }
-  _snapTilesAfterMove(...args) { return _snapTilesAfterMove.call(this, ...args); }
   _showVictoryModal(...args) { return _showVictoryModal.call(this, ...args); }
   async handleMove(...args) { return handleMove.call(this, ...args); }
 
@@ -926,7 +927,9 @@ class GameApp {
     const isIdle = !modalOpen && !this.isAnimating && !this.isRushMode && !this.isBossRaid &&
       !this.aiBot?.isRunning && !this.particleSystem?.activeCount && !this.sceneManager?.isAutoRotating &&
       (timestamp - this.lastUserInteraction > 4000);
-    const desiredFps = modalOpen ? 10 : isIdle ? 30 : (this.targetFps === '30' ? 30 : this.targetFps === '60' ? 60 : 120);
+    const isStaticIdle = isIdle && !this.sceneManager?.starfield?.visible &&
+      (this.currentShape === 'rounded_cube' || (this.currentShape === 'minecraft_evolution' && this.maxTileValue < 2048));
+    const desiredFps = modalOpen ? 10 : isStaticIdle ? 15 : isIdle ? 30 : (this.targetFps === '30' ? 30 : this.targetFps === '60' ? 60 : 120);
     const interval = 1000 / desiredFps;
     const elapsed = timestamp - this.lastRenderTimestamp;
     if (elapsed < interval - 1.5) return;
@@ -952,6 +955,7 @@ class GameApp {
     if (this.trophyMascot) this.trophyMascot.rotation.y += delta * 0.9;
     if (this.bossTrophyMascot) this.bossTrophyMascot.rotation.y -= delta * 0.72;
     this.particleSystem.update(delta);
+    this.board?.syncContactShadows?.(grid);
     this.sceneManager.render(this._elapsedTime);
   }
 
@@ -961,6 +965,7 @@ class GameApp {
     if (this._animWatchdog) { clearTimeout(this._animWatchdog); this._animWatchdog = null; }
     this.aiBot?.stop?.();
     this.inputManager?.dispose?.();
+    this.hudEffects?.dispose?.();
     this.questManager?.flushTilepediaSave?.();
     this.bossManager?.dispose?.();
     this.boss3D?.dispose?.();

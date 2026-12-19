@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { textureManager } from './textureManager.js';
+import { getSharedContactShadowPlane } from './tileGeometries.js';
 
 let currentMode = '4x4'; // '4x4' or '3x3x3'
 let layerSpacingMultiplier = 1.0; // 1.0 = normal, 1.85 = exploded view
@@ -63,6 +65,7 @@ export class Board {
     while (this.group.children.length > 0) {
       const child = this.group.children[0];
       this.group.remove(child);
+      if (child === this.contactShadows) continue; // Uses shared pool geo & textureManager material
       if (child.geometry && !disposedGeos.has(child.geometry)) {
         disposedGeos.add(child.geometry);
         child.geometry.dispose();
@@ -80,6 +83,8 @@ export class Board {
     this.layerPlanes = [];
     this.layerCages = [];
     this.outerLines = null;
+    this.contactShadows = null;
+    this._lastShadowCount = -1;
   }
 
   setMode(mode) {
@@ -212,6 +217,58 @@ export class Board {
 
     this._addClassicBoardRims(baseWidth, baseDepth, pal);
     this._addClassicBoardSlots(pal);
+
+    // Single InstancedMesh for all 16 4x4 tile contact shadows (16 transparent draws -> 1)
+    const shadows = new THREE.InstancedMesh(getSharedContactShadowPlane(1.6), textureManager.getContactShadowMaterial(), 16);
+    shadows.rotation.x = -Math.PI / 2;
+    shadows.position.y = 0.055;
+    shadows.renderOrder = 1;
+    shadows.frustumCulled = false;
+    shadows.visible = false;
+    shadows.count = 0;
+    shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.contactShadows = shadows;
+    this._lastShadowCount = 0;
+    this.group.add(shadows);
+  }
+
+  syncContactShadows(tiles3D) {
+    const mesh = this.contactShadows;
+    if (!mesh || this.mode !== '4x4' || !tiles3D?.[0]) return;
+    const mat = textureManager.getContactShadowMaterial();
+    if (mesh.material !== mat) mesh.material = mat;
+    const arr = mesh.instanceMatrix.array;
+    const layer = tiles3D[0];
+    let idx = 0;
+    let dirty = false;
+    for (let r = 0; r < layer.length; r++) {
+      const row = layer[r];
+      for (let c = 0; c < row.length; c++) {
+        const tile = row[c];
+        if (!tile || tile._disposed || !tile.group?.visible) continue;
+        const p = tile.group.position;
+        const s = tile.group.scale;
+        const sx = s.x, sz = s.z, tx = p.x, ty = -p.z;
+        const o = idx * 16;
+        if (arr[o] !== sx || arr[o + 5] !== sz || arr[o + 12] !== tx || arr[o + 13] !== ty || arr[o + 15] !== 1) {
+          arr[o] = sx; arr[o + 1] = 0; arr[o + 2] = 0; arr[o + 3] = 0;
+          arr[o + 4] = 0; arr[o + 5] = sz; arr[o + 6] = 0; arr[o + 7] = 0;
+          arr[o + 8] = 0; arr[o + 9] = 0; arr[o + 10] = 1; arr[o + 11] = 0;
+          arr[o + 12] = tx; arr[o + 13] = ty; arr[o + 14] = 0; arr[o + 15] = 1;
+          dirty = true;
+        }
+        idx++;
+        if (idx >= 16) break;
+      }
+      if (idx >= 16) break;
+    }
+    if (idx !== this._lastShadowCount) {
+      this._lastShadowCount = idx;
+      mesh.count = idx;
+      mesh.visible = idx > 0;
+      dirty = true;
+    }
+    if (dirty && idx > 0) mesh.instanceMatrix.needsUpdate = true;
   }
 
   createHypercubeBoard() {

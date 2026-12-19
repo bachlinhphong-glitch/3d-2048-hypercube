@@ -7,7 +7,6 @@ import {
   tileGraphicsQuality,
   setTileGraphicsQuality,
   getSharedUnitBoxEdges,
-  getSharedContactShadowPlane,
   getSharedPrestigeRing1024,
   getSharedPrestigeRing2048_1,
   getSharedPrestigeRing2048_2,
@@ -115,7 +114,7 @@ export class Tile3D {
     const disposeBranch = (root) => {
       if (!root) return;
       root.traverse((child) => {
-        if (child === this.bombRing || child === this.contactShadowMesh) return;
+        if (child === this.bombRing) return;
         if (!child.material) return;
         if (Array.isArray(child.material)) child.material.forEach(disposeUnique);
         else disposeUnique(child.material);
@@ -160,7 +159,7 @@ export class Tile3D {
       this.decorGroup.remove(this.decorGroup.children[0]);
     }
     const nullFields = [
-      'contactShadowMesh', 'bombRing', 'ring1', 'ring2', 'ring3',
+      'bombRing', 'ring1', 'ring2', 'ring3',
       'torusOuterRing', 'torusInnerGroup', 'capsuleRing1', 'capsuleRing2',
       'knotHalo', 'knotInnerHalo', 'hexHalo', 'hexCore', 'prismHalo', 'prismCore',
       'portalOuter', 'portalInner', 'portalBeadGroup', 'saturnRing',
@@ -503,14 +502,6 @@ export class Tile3D {
       this.bombRing.scale.set(size * 0.54, size * 0.54, size * 0.54);
       this.bombRing.rotation.x = Math.PI / 2;
       this.decorGroup.add(this.bombRing);
-    }
-
-    if (getBoardMode() === '4x4') {
-      this.contactShadowMesh = new THREE.Mesh(getSharedContactShadowPlane(size), textureManager.getContactShadowMaterial());
-      this.contactShadowMesh.rotation.x = -Math.PI / 2;
-      this.contactShadowMesh.position.set(0, -height / 2 + 0.005, 0);
-      this.contactShadowMesh.renderOrder = 1;
-      this.decorGroup.add(this.contactShadowMesh);
     }
 
     if (this.innerMesh) {

@@ -14,6 +14,15 @@ export class HudEffectsManager {
     this._lastDangerEmpty = null;
     this._lastHeartbeatAt = 0;
     this._projVec = new THREE.Vector3();
+    this._scorePool = [];
+    this._scorePoolCursor = 0;
+    this._viewW = window.innerWidth || 1280;
+    this._viewH = window.innerHeight || 720;
+    this._onResize = () => {
+      this._viewW = window.innerWidth || 1280;
+      this._viewH = window.innerHeight || 720;
+    };
+    window.addEventListener('resize', this._onResize, { passive: true });
   }
 
   detectInAppBrowser() {
@@ -71,38 +80,45 @@ export class HudEffectsManager {
     p.project(this.app.sceneManager.camera);
     if (p.z > 1) return null;
     return {
-      x: (p.x * 0.5 + 0.5) * window.innerWidth,
-      y: (-(p.y * 0.5) + 0.5) * window.innerHeight
+      x: (p.x * 0.5 + 0.5) * this._viewW,
+      y: (-(p.y * 0.5) + 0.5) * this._viewH
     };
   }
 
   spawnFloatingScore(text, screenPos, value = 4) {
     const host = this.app.floatingScoreContainer;
     if (!host || !screenPos) return;
-    while (host.children.length >= 10) {
-      const oldest = host.firstElementChild;
-      if (!oldest) break;
-      gsap.killTweensOf(oldest);
-      oldest.remove();
+    let el = this._scorePool[this._scorePoolCursor];
+    if (!el || el.parentNode !== host) {
+      el = document.createElement('div');
+      el.style.left = '0px';
+      el.style.top = '0px';
+      host.appendChild(el);
+      this._scorePool[this._scorePoolCursor] = el;
     }
-    const el = document.createElement('div');
-    el.className = 'floating-score-item';
+    this._scorePoolCursor = (this._scorePoolCursor + 1) % 10;
+
+    el.className = value >= 1024
+      ? 'floating-score-item tier-gold'
+      : value >= 256
+        ? 'floating-score-item tier-magenta'
+        : value >= 64
+          ? 'floating-score-item tier-cyan'
+          : 'floating-score-item';
     el.textContent = text;
-    if (value >= 1024) el.classList.add('tier-gold');
-    else if (value >= 256) el.classList.add('tier-magenta');
-    else if (value >= 64) el.classList.add('tier-cyan');
+    el.style.visibility = 'visible';
 
-    el.style.left = `${screenPos.x + (Math.random() - 0.5) * 20}px`;
-    el.style.top = `${screenPos.y + (Math.random() - 0.5) * 10}px`;
-    host.appendChild(el);
-
-    gsap.fromTo(el, { scale: 0.55, opacity: 1, y: 0 }, {
+    const startX = screenPos.x + (Math.random() - 0.5) * 20;
+    const startY = screenPos.y + (Math.random() - 0.5) * 10;
+    gsap.killTweensOf(el);
+    gsap.fromTo(el, { xPercent: -50, yPercent: -50, x: startX, y: startY, scale: 0.55, opacity: 1 }, {
+      x: startX,
+      y: startY - 52,
       scale: value >= 256 ? 1.4 : 1.15,
       opacity: 0,
-      y: -52,
       duration: 0.88,
       ease: 'power2.out',
-      onComplete: () => el.remove()
+      onComplete: () => { el.style.visibility = 'hidden'; }
     });
   }
 
@@ -354,5 +370,14 @@ export class HudEffectsManager {
 
     syncMascot(app.questManager.isAllCompleted(), 'trophyMascot', createChampionsTrophyMesh, 4.85);
     syncMascot(app.questManager.isBossDefeated(), 'bossTrophyMascot', createBossTrophyMesh, -4.85);
+  }
+
+  dispose() {
+    if (this._onResize) window.removeEventListener('resize', this._onResize);
+    if (this.firstSwipeGuideTimer) {
+      clearTimeout(this.firstSwipeGuideTimer);
+      this.firstSwipeGuideTimer = null;
+    }
+    this._scorePool.length = 0;
   }
 }

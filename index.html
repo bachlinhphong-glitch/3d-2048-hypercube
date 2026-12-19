@@ -13,14 +13,30 @@
     }
   }
   </script>
-  <!-- Preload critical ES module graph in parallel over HTTP/2 for faster 4G cold start -->
+  <!-- Preload eager ES module graph in parallel over HTTP/2 to eliminate 4G cold-start waterfall -->
   <link rel="modulepreload" href="./libs/three.module.js">
   <link rel="modulepreload" href="./libs/gsap.module.js">
-  <link rel="modulepreload" href="./src/main.js?v=8.0.8">
+  <link rel="modulepreload" href="./src/main.js?v=8.0.9">
   <link rel="modulepreload" href="./src/sceneManager.js">
+  <link rel="modulepreload" href="./src/board.js">
   <link rel="modulepreload" href="./src/textureManager.js">
   <link rel="modulepreload" href="./src/tile.js">
+  <link rel="modulepreload" href="./src/tileGeometries.js">
+  <link rel="modulepreload" href="./src/tilePalettes.js">
   <link rel="modulepreload" href="./src/gameLogic.js">
+  <link rel="modulepreload" href="./src/moveEngine.js">
+  <link rel="modulepreload" href="./src/particles.js">
+  <link rel="modulepreload" href="./src/inputManager.js">
+  <link rel="modulepreload" href="./src/sound.js">
+  <link rel="modulepreload" href="./src/i18n.js">
+  <link rel="modulepreload" href="./src/uiConfig.js">
+  <link rel="modulepreload" href="./src/uiBinder.js">
+  <link rel="modulepreload" href="./src/hudEffects.js">
+  <link rel="modulepreload" href="./src/persistence.js">
+  <link rel="modulepreload" href="./src/spellController.js">
+  <link rel="modulepreload" href="./src/questManager.js">
+  <link rel="modulepreload" href="./src/planetaryBlocks.js">
+  <link rel="modulepreload" href="./src/minecraftBlocks.js">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0d1117">
   <meta name="color-scheme" content="dark">
@@ -57,10 +73,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./src/styles/base.css?v=8.0.8">
-  <link rel="stylesheet" href="./src/styles/hud.css?v=8.0.8">
-  <link rel="stylesheet" href="./src/styles/modals.css?v=8.0.8">
-  <link rel="stylesheet" href="./src/styles/themes.css?v=8.0.8">
+  <link rel="stylesheet" href="./src/styles/base.css?v=8.0.9">
+  <link rel="stylesheet" href="./src/styles/hud.css?v=8.0.9">
+  <link rel="stylesheet" href="./src/styles/modals.css?v=8.0.9">
+  <link rel="stylesheet" href="./src/styles/themes.css?v=8.0.9">
   <script>
     if ('serviceWorker' in navigator) {
       const hadController = Boolean(navigator.serviceWorker.controller);
@@ -72,8 +88,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController) return;
         try {
-          if (!sessionStorage.getItem('sw_reloaded_808')) {
-            sessionStorage.setItem('sw_reloaded_808', '1');
+          if (!sessionStorage.getItem('sw_reloaded_809')) {
+            sessionStorage.setItem('sw_reloaded_809', '1');
             window.location.reload();
           }
         } catch {}
@@ -1301,6 +1317,6 @@
   </div>
 
   <!-- Main Game Script -->
-  <script type="module" src="./src/main.js?v=8.0.8"></script>
+  <script type="module" src="./src/main.js?v=8.0.9"></script>
 </body>
 </html>
