@@ -16,7 +16,7 @@
   <!-- Preload eager ES module graph in parallel over HTTP/2 to eliminate 4G cold-start waterfall -->
   <link rel="modulepreload" href="./libs/three.module.js">
   <link rel="modulepreload" href="./libs/gsap.module.js">
-  <link rel="modulepreload" href="./src/main.js?v=8.0.9">
+  <link rel="modulepreload" href="./src/main.js?v=8.1.0">
   <link rel="modulepreload" href="./src/sceneManager.js">
   <link rel="modulepreload" href="./src/board.js">
   <link rel="modulepreload" href="./src/textureManager.js">
@@ -52,14 +52,14 @@
   <meta property="og:url" content="https://3d-2048-hypercube-goll.vercel.app/">
   <meta property="og:title" content="3D 2048 & Hypercube — Spatial UX & PWA Edition">
   <meta property="og:description" content="Trải nghiệm đỉnh cao tựa game 2048 không gian 3 chiều và Hypercube 3x3x3 đa tầng, đồ họa WebGL Three.js mượt mà >60 FPS, âm thanh đa tầng và AI tự chơi.">
-  <meta property="og:image" content="https://3d-2048-hypercube-goll.vercel.app/assets/backgrounds/cat_moon.png">
+  <meta property="og:image" content="https://3d-2048-hypercube-goll.vercel.app/assets/icons/icon-512.png">
 
   <!-- Twitter / X Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:url" content="https://3d-2048-hypercube-goll.vercel.app/">
   <meta name="twitter:title" content="3D 2048 & Hypercube — Spatial UX & PWA Edition">
   <meta name="twitter:description" content="Trải nghiệm đỉnh cao tựa game 2048 không gian 3 chiều và Hypercube 3x3x3 đa tầng, đồ họa WebGL Three.js mượt mà >60 FPS, âm thanh đa tầng và AI tự chơi.">
-  <meta name="twitter:image" content="https://3d-2048-hypercube-goll.vercel.app/assets/backgrounds/cat_moon.png">
+  <meta name="twitter:image" content="https://3d-2048-hypercube-goll.vercel.app/assets/icons/icon-512.png">
 
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
@@ -73,10 +73,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./src/styles/base.css?v=8.0.9">
-  <link rel="stylesheet" href="./src/styles/hud.css?v=8.0.9">
-  <link rel="stylesheet" href="./src/styles/modals.css?v=8.0.9">
-  <link rel="stylesheet" href="./src/styles/themes.css?v=8.0.9">
+  <link rel="stylesheet" href="./src/styles/base.css?v=8.1.0">
+  <link rel="stylesheet" href="./src/styles/hud.css?v=8.1.0">
+  <link rel="stylesheet" href="./src/styles/modals.css?v=8.1.0">
+  <link rel="stylesheet" href="./src/styles/themes.css?v=8.1.0">
   <script>
     if ('serviceWorker' in navigator) {
       const hadController = Boolean(navigator.serviceWorker.controller);
@@ -88,8 +88,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController) return;
         try {
-          if (!sessionStorage.getItem('sw_reloaded_809')) {
-            sessionStorage.setItem('sw_reloaded_809', '1');
+          if (!sessionStorage.getItem('sw_reloaded_810')) {
+            sessionStorage.setItem('sw_reloaded_810', '1');
             window.location.reload();
           }
         } catch {}
@@ -1317,6 +1317,6 @@
   </div>
 
   <!-- Main Game Script -->
-  <script type="module" src="./src/main.js?v=8.0.9"></script>
+  <script type="module" src="./src/main.js?v=8.1.0"></script>
 </body>
 </html>

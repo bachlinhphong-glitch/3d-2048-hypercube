@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>3D 2048 Dev Showcase — All Tiers & Boss Phases</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../libs/three.module.js",
+      "three/addons/": "../libs/",
+      "gsap": "../libs/gsap.module.js"
+    }
+  }
+  </script>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #070b14; overflow: hidden; font-family: system-ui, sans-serif; color: #e2e8f0; }
+    #hud { position: fixed; top: 12px; left: 16px; z-index: 10; background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.3); border-radius: 10px; padding: 8px 14px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div id="hud">Loading showcase...</div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { createPlanetaryTileMesh, updatePlanetaryTileMesh } from '../src/planetaryBlocks.js';
+    import { createMinecraftTileMesh, updateMinecraftTileMesh } from '../src/minecraftBlocks.js';
+    import { Boss3DController } from '../src/boss3D.js';
+
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get('mode') || 'planetary';
+    const hud = document.getElementById('hud');
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070b14);
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.95));
+    const sun = new THREE.DirectionalLight(0xfff7ed, 1.7);
+    sun.position.set(8, 16, 10);
+    scene.add(sun);
+    const rim = new THREE.DirectionalLight(0x38bdf8, 1.0);
+    rim.position.set(-10, 12, -8);
+    scene.add(rim);
+
+    const tiers = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096];
+    const items = [];
+    const bosses = [];
+
+    if (mode === 'planetary' || mode === 'minecraft') {
+      camera.position.set(0, 8.8, 9.2);
+      camera.lookAt(0, 0.2, 0.3);
+      tiers.forEach((val, idx) => {
+        const r = Math.floor(idx / 4);
+        const c = idx % 4;
+        const mesh = mode === 'planetary'
+          ? createPlanetaryTileMesh(val, { radius: 0.62, maxRingOuter: 0.92, quality: 'high', showLabel: true })
+          : createMinecraftTileMesh(val, { size: 1.32, showLabel: true });
+        mesh.position.set((c - 1.5) * 2.35, 0, (r - 1) * 2.35);
+        scene.add(mesh);
+        items.push(mesh);
+      });
+    } else if (mode === 'boss') {
+      camera.position.set(0, 2.2, 15.5);
+      camera.lookAt(0, 0.5, 0);
+      for (let p = 1; p <= 4; p++) {
+        const ctrl = new Boss3DController(scene, camera);
+        ctrl.root.position.set((p - 2.5) * 4.2, 0.6, 0);
+        ctrl.root.scale.setScalar(0.68);
+        ctrl.setVisible(true);
+        ctrl.setPhase(p, false);
+        bosses.push(ctrl);
+      }
+    }
+
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+    function tick() {
+      requestAnimationFrame(tick);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      elapsed += dt;
+      if (mode === 'planetary') items.forEach((m) => updatePlanetaryTileMesh(m, dt));
+      else if (mode === 'minecraft') items.forEach((m) => updateMinecraftTileMesh(m, dt));
+      else if (mode === 'boss') bosses.forEach((b) => b.update(dt, elapsed));
+      renderer.render(scene, camera);
+    }
+    tick();
+    hud.textContent = `SHOWCASE OK | mode=${mode} | calls=${renderer.info.render.calls} | tris=${renderer.info.render.triangles}`;
+  </script>
+</body>
+</html>

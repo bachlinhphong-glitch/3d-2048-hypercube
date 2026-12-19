@@ -726,16 +726,18 @@ export class SceneManager {
   }
 
   emitEntranceShockwave(colorHex = 0x00f0ff) {
-    const ringGeo = new THREE.RingGeometry(0.2, 0.65, 48);
+    const ringGeo = new THREE.RingGeometry(0.54, 0.66, 48);
     const ringMat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
-      opacity: 0.9,
-      side: THREE.DoubleSide
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
     });
     const waveMesh = new THREE.Mesh(ringGeo, ringMat);
     waveMesh.rotation.x = -Math.PI / 2;
-    waveMesh.position.set(0, 0.15, 0);
+    waveMesh.position.set(0, 0.08, 0);
     this.scene.add(waveMesh);
 
     gsap.to(waveMesh.scale, {

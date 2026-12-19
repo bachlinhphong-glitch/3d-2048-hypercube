@@ -482,15 +482,16 @@ function getCubeMaterials(value, showLabel, isWildcard, isBomb, bombCountdown) {
     return [base.sideMat, topMat, base.botMat];
   }
 
+  const topEm = tier.id === 'end_core' ? null : base.sideEm;
   const topLabel = isWildcard ? '★' : (isBomb ? `💣${bombCountdown}` : String(value));
   const topMat = isBomb
     ? getBoundedBombTopMat(`b_${tier.id}_${bombCountdown}`, () => {
         const tex = buildTopLabeledTexture(base.topAlbedo16, topLabel, true);
-        return { tex, mat: makeFaceMat(tier, tex, base.sideBump, base.sideRough, base.sideEm) };
+        return { tex, mat: makeFaceMat(tier, tex, base.sideBump, base.sideRough, topEm) };
       })
     : getSharedMat(`mc_top_${isWildcard ? 'star' : value}`, () => {
         const tex = getSharedTex(`mc_top_tex_${isWildcard ? 'star' : value}`, () => buildTopLabeledTexture(base.topAlbedo16, topLabel, false));
-        return makeFaceMat(tier, tex, base.sideBump, base.sideRough, base.sideEm);
+        return makeFaceMat(tier, tex, base.sideBump, base.sideRough, topEm);
       });
 
   return isGrass ? [base.sideMat, topMat, base.botMat] : [base.sideMat, topMat];
@@ -561,6 +562,7 @@ function buildBeaconGroup(size, value, showLabel, isBomb, bombCountdown) {
     showLabel ? [sideGlass, topGlass] : sideGlass
   );
   shell.name = 'mc_beacon_shell';
+  shell.renderOrder = 4;
   group.add(shell);
 
   const beamGroup = new THREE.Group();
