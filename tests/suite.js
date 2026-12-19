@@ -436,22 +436,30 @@ const SUITES = [
           assert(PLANETARY_TIERS[v], `missing planetary tier ${v}`);
           assert(MINECRAFT_TIERS[v], `missing minecraft tier ${v}`);
         }
+        const e1 = createPlanetaryTileMesh(32, { radius: 0.62, maxRingOuter: 0.86, quality: 'medium' });
+        const e2 = createPlanetaryTileMesh(32, { radius: 0.62, maxRingOuter: 0.86, quality: 'medium' });
+        assertEqual(e1.userData.tierId, 'earth');
+        assert(e1.getObjectByName('planet_clouds'), 'earth has spinning cloud shell');
+        assert(e1.getObjectByName('planet_body').material !== e2.getObjectByName('planet_body').material, 'cloned per-tile planet material');
         const p1 = createPlanetaryTileMesh(256, { radius: 0.62, maxRingOuter: 0.86, quality: 'medium' });
-        const p2 = createPlanetaryTileMesh(256, { radius: 0.62, maxRingOuter: 0.86, quality: 'medium' });
         assertEqual(p1.userData.tierId, 'saturn');
-        assert(p1.getObjectByName('planet_body').material !== p2.getObjectByName('planet_body').material, 'cloned per-tile planet material');
-        assert(p1.getObjectByName('planet_ring'), 'saturn has ring');
+        assert(p1.getObjectByName('planet_ring'), 'saturn has banded ring');
         const bh = createPlanetaryTileMesh(2048, { radius: 0.62, maxRingOuter: 0.86, isBomb: true, bombCountdown: 3 });
         bh.getObjectByName('planet_ring').geometry.computeBoundingSphere();
         assert(bh.getObjectByName('planet_ring').geometry.boundingSphere.radius <= 0.87, 'black hole ring stays inside cell pitch');
-        updatePlanetaryTileMesh(p1, 0.016);
+        assert(bh.getObjectByName('planet_halo'), 'black hole has Fresnel photon halo');
+        updatePlanetaryTileMesh(e1, 0.016);
         updatePlanetaryTileMesh(bh, 0.016);
 
+        const g1 = createMinecraftTileMesh(64, { size: 1.4, showLabel: true });
+        const g2 = createMinecraftTileMesh(64, { size: 1.4, showLabel: true, isBomb: true, bombCountdown: 2 });
+        assertEqual(g1.userData.tierId, 'gold');
+        assert(g1.getObjectByName('mc_cube').material[2] !== g2.getObjectByName('mc_cube').material[2], 'cloned per-tile minecraft cube material');
         const m1 = createMinecraftTileMesh(2048, { size: 1.4, showLabel: true });
         const m2 = createMinecraftTileMesh(2048, { size: 1.4, showLabel: true, isBomb: true, bombCountdown: 2 });
         assertEqual(m1.userData.tierId, 'beacon');
-        assert(m1.getObjectByName('mc_beacon_beam'), 'beacon has vertical beam');
-        assert(m1.children[0].material[2] !== m2.children[0].material[2], 'cloned per-tile minecraft material');
+        assert(m1.getObjectByName('mc_beacon_core') && m1.getObjectByName('mc_beacon_beam'), 'beacon has nether star core & sky beam');
+        assert(m1.getObjectByName('mc_beacon_shell').material[2] !== m2.getObjectByName('mc_beacon_shell').material[2], 'cloned per-tile beacon glass material');
         updateMinecraftTileMesh(m1, 0.016);
 
         disposePlanetaryCache();

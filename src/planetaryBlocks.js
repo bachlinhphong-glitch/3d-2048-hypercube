@@ -1,317 +1,554 @@
 import * as THREE from 'three';
 
 /**
- * Procedural 3D Planetary & Cosmic Tiles for 3D 2048 & Hypercube.
- * Cached equirectangular CanvasTextures + shared geometries + per-tile cloned materials for zero GPU leaks.
+ * High-Craft Procedural 3D Planetary & Cosmic Tiles for 3D 2048 & Hypercube.
+ * - True 3D spherical fBM noise (zero longitude seam, zero polar pinching).
+ * - Custom GLSL Fresnel atmosphere / photon-ring / solar-corona shader.
+ * - Separate spinning 3D cloud shell + ocean/land roughnessMap for Earth.
+ * - Radial banded rings (Saturn Cassini division, swirling Gargantua accretion disk).
+ * - Shared texture/geometry caches + per-tile cloned materials for safe Tile3D disposal & 3x3x3 slice dimming.
  */
 
-export const PLANETARY_TIERS = {
-  2: { id: 'moon', name: 'Moon', colors: ['#B8B8C0', '#8B8D96', '#676972'], roughness: 0.95, spin: 0.25 },
-  4: { id: 'mercury', name: 'Mercury', colors: ['#9C8E7E', '#75685A', '#54493F'], roughness: 0.92, spin: 0.28 },
-  8: { id: 'mars', name: 'Mars', colors: ['#D15B34', '#A84122', '#7A2813'], roughness: 0.88, spin: 0.35, polarCaps: true },
-  16: { id: 'venus', name: 'Venus', colors: ['#E3BB76', '#CFA052', '#F4D8A4'], roughness: 0.65, spin: -0.22, emissive: '#6E4715', emissiveIntensity: 0.15 },
-  32: { id: 'earth', name: 'Earth', colors: ['#1E64C8', '#3FA34D', '#FFFFFF'], roughness: 0.55, spin: 0.42, atmosphere: 0x60A5FA },
-  64: { id: 'neptune', name: 'Neptune', colors: ['#2E5BD8', '#1D3FA3', '#7CC4FA'], roughness: 0.5, spin: 0.48, atmosphere: 0x3B82F6 },
-  128: { id: 'uranus', name: 'Uranus', colors: ['#7DE3F4', '#56C5DB', '#BDF5FF'], roughness: 0.45, spin: 0.4, ring: { inner: 1.28, outer: 1.48, color: 0xBAE6FD, opacity: 0.45, tiltX: 1.35 } },
-  256: { id: 'saturn', name: 'Saturn', colors: ['#E6C98A', '#C9A86A', '#F5E4BA'], roughness: 0.55, spin: 0.45, ring: { inner: 1.25, outer: 1.92, color: 0xE7CFA0, opacity: 0.78, tiltX: 1.15 } },
-  512: { id: 'jupiter', name: 'Jupiter', colors: ['#C98A5B', '#EBD6BE', '#9E5632'], roughness: 0.6, spin: 0.55, redSpot: true },
-  1024: { id: 'sun', name: 'Sun', colors: ['#FF9E1B', '#FFE66D', '#FF5400'], roughness: 0.2, spin: 0.3, emissive: '#FF7B00', emissiveIntensity: 1.35, glow: 0xFFAE00 },
-  2048: { id: 'black_hole', name: 'Black Hole', colors: ['#050508', '#050508', '#111118'], roughness: 0.1, spin: 1.1, ring: { inner: 1.18, outer: 2.05, color: 0xFF7B00, opacity: 0.92, tiltX: 1.25, additive: true }, glow: 0xFF6D00 },
-  4096: { id: 'supernova', name: 'Supernova', colors: ['#C77DFF', '#38BDF8', '#FFFFFF'], roughness: 0.15, spin: 0.8, emissive: '#A855F7', emissiveIntensity: 1.4, glow: 0x38BDF8 }
-};
+export const PLANETARY_TIERS = Object.freeze({
+  2:    { id: 'moon',       name: 'Moon',       accent: '#CBD5E1', roughness: 0.95, bumpScale: 0.028, spin: 0.22 },
+  4:    { id: 'mercury',    name: 'Mercury',    accent: '#B8A898', roughness: 0.92, bumpScale: 0.032, spin: 0.25 },
+  8:    { id: 'mars',       name: 'Mars',       accent: '#E06B43', roughness: 0.88, bumpScale: 0.026, spin: 0.32 },
+  16:   { id: 'venus',      name: 'Venus',      accent: '#F0CB85', roughness: 0.62, spin: -0.20, atmosphere: '#FBBF24' },
+  32:   { id: 'earth',      name: 'Earth',      accent: '#38BDF8', roughness: 0.55, bumpScale: 0.016, spin: 0.38, clouds: true, atmosphere: '#38BDF8' },
+  64:   { id: 'neptune',    name: 'Neptune',    accent: '#60A5FA', roughness: 0.48, spin: 0.45, atmosphere: '#3B82F6' },
+  128:  { id: 'uranus',     name: 'Uranus',     accent: '#7DD3FC', roughness: 0.44, spin: 0.36, bodyScale: 0.80, atmosphere: '#67E8F9', ring: { inner: 1.20, outer: 1.40, style: 'ice', tiltX: 1.42 } },
+  256:  { id: 'saturn',     name: 'Saturn',     accent: '#F3D69B', roughness: 0.54, spin: 0.42, bodyScale: 0.70, ring: { inner: 1.20, outer: 1.66, style: 'saturn', tiltX: 1.18 } },
+  512:  { id: 'jupiter',    name: 'Jupiter',    accent: '#E09F6B', roughness: 0.56, spin: 0.52 },
+  1024: { id: 'sun',        name: 'Sun',        accent: '#FBBF24', roughness: 0.18, spin: 0.26, emissiveIntensity: 1.55, fresnelGlow: '#FF9E1B' },
+  2048: { id: 'black_hole', name: 'Black Hole', accent: '#FF7B00', roughness: 0.05, spin: 0.90, bodyScale: 0.66, ring: { inner: 1.16, outer: 1.76, style: 'accretion', tiltX: 1.24, additive: true }, fresnelGlow: '#FFB703', photonRing: true },
+  4096: { id: 'supernova',  name: 'Supernova',  accent: '#D8B4FE', roughness: 0.14, spin: 0.72, emissiveIntensity: 1.65, fresnelGlow: '#A855F7' }
+});
 
-const planetTexCache = new Map();
-const planetMatCache = new Map();
-const labelTexCache = new Map();
-const geoCache = new Map();
+const cache = {
+  textures: new Map(),
+  materials: new Map(),
+  geometries: new Map()
+};
 
 function getTier(value) {
   if (PLANETARY_TIERS[value]) return PLANETARY_TIERS[value];
   return value > 4096 ? PLANETARY_TIERS[4096] : PLANETARY_TIERS[2];
 }
 
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+function getSharedGeo(key, factory) {
+  if (!cache.geometries.has(key)) cache.geometries.set(key, factory());
+  return cache.geometries.get(key);
 }
 
-function createPlanetTexture(value) {
+function getSharedMat(key, factory) {
+  if (!cache.materials.has(key)) cache.materials.set(key, factory());
+  return cache.materials.get(key);
+}
+
+function getSharedTex(key, factory) {
+  if (!cache.textures.has(key)) cache.textures.set(key, factory());
+  return cache.textures.get(key);
+}
+
+function hash3(ix, iy, iz, seed) {
+  let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(iz, 2147483647) + Math.imul(seed, 1274126177);
+  n = (n ^ (n >>> 13)) >>> 0;
+  n = Math.imul(n, 1274126177) >>> 0;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+function noise3(x, y, z, seed) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const uz = fz * fz * (3 - 2 * fz);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  return lerp(
+    lerp(lerp(hash3(ix, iy, iz, seed), hash3(ix + 1, iy, iz, seed), ux),
+         lerp(hash3(ix, iy + 1, iz, seed), hash3(ix + 1, iy + 1, iz, seed), ux), uy),
+    lerp(lerp(hash3(ix, iy, iz + 1, seed), hash3(ix + 1, iy, iz + 1, seed), ux),
+         lerp(hash3(ix, iy + 1, iz + 1, seed), hash3(ix + 1, iy + 1, iz + 1, seed), ux), uy),
+    uz
+  );
+}
+
+function fbm3(x, y, z, seed, octaves = 4) {
+  let sum = 0, amp = 0.5, freq = 1.0, norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    sum += noise3(x * freq, y * freq, z * freq, seed + i * 37) * amp;
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.04;
+  }
+  return sum / norm;
+}
+
+function mixRGB(a, b, t) {
+  const k = Math.max(0, Math.min(1, t));
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * k),
+    Math.round(a[1] + (b[1] - a[1]) * k),
+    Math.round(a[2] + (b[2] - a[2]) * k)
+  ];
+}
+
+function samplePlanetSurface(tierId, sx, sy, sz, u, v, seed, craters) {
+  let rgb = [180, 180, 180];
+  let heightVal = 0.5;
+  let roughVal = 200;
+
+  if (tierId === 'moon' || tierId === 'mercury') {
+    let n = fbm3(sx * 3.2, sy * 3.2, sz * 3.2, seed, 4);
+    for (let c = 0; c < craters.length; c++) {
+      const cr = craters[c];
+      const dx = sx - cr.x, dy = sy - cr.y, dz = sz - cr.z;
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) / cr.rad;
+      if (dist < 1.15) n += dist < 0.82 ? -(0.82 - dist) * 0.34 : (1.15 - dist) * 0.28;
+    }
+    n = Math.max(0, Math.min(1, n));
+    heightVal = n;
+    const dark = tierId === 'mercury' ? [76, 66, 58] : [92, 95, 104];
+    const mid  = tierId === 'mercury' ? [138, 124, 110] : [162, 165, 174];
+    const lit  = tierId === 'mercury' ? [188, 175, 158] : [216, 219, 228];
+    rgb = n < 0.5 ? mixRGB(dark, mid, n * 2) : mixRGB(mid, lit, (n - 0.5) * 2);
+  } else if (tierId === 'mars') {
+    const n = fbm3(sx * 3.0, sy * 3.0, sz * 3.0, seed, 4);
+    heightVal = n;
+    if (Math.abs(sy) + (n - 0.5) * 0.14 > 0.88) rgb = [242, 245, 250];
+    else rgb = n < 0.48
+      ? mixRGB([112, 38, 18], [186, 74, 38], n / 0.48)
+      : mixRGB([186, 74, 38], [234, 128, 76], (n - 0.48) / 0.52);
+  } else if (tierId === 'venus') {
+    const warp = fbm3(sx * 2.5, sy * 2.5, sz * 2.5, seed, 3);
+    const swirl = fbm3(sx * 2.2 + warp * 1.4, sy * 5.0, sz * 2.2 - warp * 1.4, seed + 55, 4);
+    rgb = mixRGB([184, 132, 58], [248, 224, 166], swirl);
+  } else if (tierId === 'earth') {
+    const cont = fbm3(sx * 2.3, sy * 2.3, sz * 2.3, seed, 5);
+    const detail = fbm3(sx * 6.0, sy * 6.0, sz * 6.0, seed + 91, 3);
+    if (Math.abs(sy) + (cont - 0.5) * 0.16 > 0.87) {
+      rgb = [240, 248, 255]; heightVal = 0.72; roughVal = 190;
+    } else if (cont < 0.50) {
+      rgb = mixRGB([12, 46, 120], [34, 134, 214], Math.pow(cont / 0.50, 2.2));
+      heightVal = 0.25; roughVal = 65;
+    } else {
+      const elev = (cont - 0.50) / 0.50;
+      heightVal = 0.55 + elev * 0.45; roughVal = 225;
+      if (elev < 0.12) rgb = [210, 195, 140];
+      else if (elev < 0.62) rgb = mixRGB([34, 128, 56], [84, 158, 66], detail);
+      else rgb = mixRGB([126, 114, 98], [235, 240, 246], (elev - 0.62) / 0.38);
+    }
+  } else if (tierId === 'neptune' || tierId === 'uranus') {
+    const wNoise = fbm3(sx * 2.4, sy * 5.5, sz * 2.4, seed, 4);
+    const band = 0.5 + 0.5 * Math.sin(sy * 12 + wNoise * 3.5);
+    rgb = tierId === 'neptune'
+      ? mixRGB([22, 56, 168], [98, 178, 250], band * 0.7 + wNoise * 0.3)
+      : mixRGB([84, 198, 224], [198, 246, 255], band * 0.55 + wNoise * 0.45);
+  } else if (tierId === 'saturn') {
+    const turb = fbm3(sx * 2.0, sy * 6.5, sz * 2.0, seed, 3);
+    const band = 0.5 + 0.5 * Math.sin(sy * 18 + turb * 2.2);
+    rgb = mixRGB([194, 158, 96], [248, 232, 188], band * 0.75 + turb * 0.25);
+  } else if (tierId === 'jupiter') {
+    const warp = fbm3(sx * 2.6, sy * 4.0, sz * 2.6, seed, 4);
+    const band = 0.5 + 0.5 * Math.sin(sy * 22 + warp * 4.2);
+    rgb = band < 0.45
+      ? mixRGB([150, 74, 40], [208, 138, 86], band / 0.45)
+      : mixRGB([208, 138, 86], [244, 228, 206], (band - 0.45) / 0.55);
+    const gDist = Math.hypot((u - 0.62) * 3.6, (v - 0.63) * 6.4);
+    if (gDist < 0.42) rgb = mixRGB(rgb, [196, 56, 34], Math.pow(1 - gDist / 0.42, 0.7));
+  } else if (tierId === 'sun') {
+    const gran = fbm3(sx * 5.2, sy * 5.2, sz * 5.2, seed, 4);
+    rgb = gran < 0.45
+      ? mixRGB([220, 62, 0], [255, 152, 16], gran / 0.45)
+      : mixRGB([255, 152, 16], [255, 246, 175], (gran - 0.45) / 0.55);
+  } else if (tierId === 'supernova') {
+    const neb = fbm3(sx * 4.2, sy * 4.2, sz * 4.2, seed, 4);
+    rgb = neb < 0.5
+      ? mixRGB([126, 34, 206], [56, 189, 248], neb * 2)
+      : mixRGB([56, 189, 248], [255, 255, 255], (neb - 0.5) * 2);
+  }
+  return { rgb, heightVal, roughVal };
+}
+
+function buildSphericalPlanetMaps(value) {
   const tier = getTier(value);
-  if (planetTexCache.has(tier.id)) return planetTexCache.get(tier.id);
+  const w = 256, h = 128;
+  const seed = value * 131 + 17;
 
-  const w = 256;
-  const h = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  const rand = mulberry32(value * 97 + 13);
+  const colCanvas = document.createElement('canvas');
+  colCanvas.width = w; colCanvas.height = h;
+  const colCtx = colCanvas.getContext('2d');
+  const colImg = colCtx.createImageData(w, h);
 
-  ctx.fillStyle = tier.colors[0];
-  ctx.fillRect(0, 0, w, h);
+  const bumpCanvas = tier.bumpScale ? document.createElement('canvas') : null;
+  if (bumpCanvas) { bumpCanvas.width = w; bumpCanvas.height = h; }
+  const bumpCtx = bumpCanvas ? bumpCanvas.getContext('2d') : null;
+  const bumpImg = bumpCtx ? bumpCtx.createImageData(w, h) : null;
 
+  const roughCanvas = tier.id === 'earth' ? document.createElement('canvas') : null;
+  if (roughCanvas) { roughCanvas.width = w; roughCanvas.height = h; }
+  const roughCtx = roughCanvas ? roughCanvas.getContext('2d') : null;
+  const roughImg = roughCtx ? roughCtx.createImageData(w, h) : null;
+
+  const craters = [];
   if (tier.id === 'moon' || tier.id === 'mercury') {
-    const count = tier.id === 'mercury' ? 55 : 38;
+    const count = tier.id === 'mercury' ? 28 : 20;
     for (let i = 0; i < count; i++) {
-      const x = rand() * w;
-      const y = rand() * h;
-      const r = 3 + rand() * 12;
-      ctx.fillStyle = tier.colors[1];
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = tier.colors[2];
-      ctx.beginPath();
-      ctx.arc(x + r * 0.15, y + r * 0.15, r * 0.72, 0, Math.PI * 2);
-      ctx.fill();
+      const a = hash3(i, 1, 2, seed) * Math.PI * 2;
+      const z = hash3(i, 3, 4, seed) * 2 - 1;
+      const rxy = Math.sqrt(Math.max(0, 1 - z * z));
+      craters.push({ x: rxy * Math.cos(a), y: z, z: rxy * Math.sin(a), rad: 0.14 + hash3(i, 5, 6, seed) * 0.22 });
     }
-  } else if (tier.id === 'mars') {
-    for (let i = 0; i < 36; i++) {
-      ctx.fillStyle = i % 2 === 0 ? tier.colors[1] : tier.colors[2];
-      ctx.globalAlpha = 0.45;
-      ctx.beginPath();
-      ctx.ellipse(rand() * w, rand() * h, 10 + rand() * 24, 5 + rand() * 12, rand(), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 0.9;
-    ctx.fillStyle = '#F8FAFC';
-    ctx.fillRect(0, 0, w, 8);
-    ctx.fillRect(0, h - 8, w, 8);
-    ctx.globalAlpha = 1;
-  } else if (tier.id === 'earth') {
-    ctx.fillStyle = tier.colors[1];
-    for (let i = 0; i < 18; i++) {
-      ctx.beginPath();
-      ctx.ellipse(rand() * w, 20 + rand() * (h - 40), 12 + rand() * 24, 8 + rand() * 14, rand() * Math.PI, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, w, 7);
-    ctx.fillRect(0, h - 7, w, 7);
-    ctx.globalAlpha = 0.55;
-    for (let i = 0; i < 16; i++) {
-      ctx.fillRect(rand() * w, 12 + rand() * (h - 24), 20 + rand() * 44, 3 + rand() * 4);
-    }
-    ctx.globalAlpha = 1;
-  } else if (tier.id === 'jupiter' || tier.id === 'saturn' || tier.id === 'venus' || tier.id === 'neptune' || tier.id === 'uranus') {
-    const bands = tier.id === 'jupiter' ? 16 : 10;
-    const bandH = h / bands;
-    for (let i = 0; i < bands; i++) {
-      ctx.fillStyle = tier.colors[i % tier.colors.length];
-      ctx.globalAlpha = 0.72;
-      ctx.fillRect(0, i * bandH, w, bandH + 1);
-    }
-    ctx.globalAlpha = 1;
-    if (tier.redSpot) {
-      ctx.fillStyle = '#B93822';
-      ctx.beginPath();
-      ctx.ellipse(w * 0.62, h * 0.63, 18, 10, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#F3C6A5';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-  } else if (tier.id === 'sun' || tier.id === 'supernova') {
-    for (let i = 0; i < 65; i++) {
-      ctx.fillStyle = tier.colors[Math.floor(rand() * tier.colors.length)];
-      ctx.globalAlpha = 0.55;
-      ctx.beginPath();
-      ctx.arc(rand() * w, rand() * h, 4 + rand() * 14, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.needsUpdate = true;
-  planetTexCache.set(tier.id, tex);
-  return tex;
+  for (let py = 0; py < h; py++) {
+    const v = (py + 0.5) / h;
+    const theta = v * Math.PI;
+    const sinT = Math.sin(theta), cosT = Math.cos(theta);
+    for (let px = 0; px < w; px++) {
+      const u = (px + 0.5) / w;
+      const phi = u * Math.PI * 2;
+      const { rgb, heightVal, roughVal } = samplePlanetSurface(
+        tier.id, sinT * Math.cos(phi), cosT, sinT * Math.sin(phi), u, v, seed, craters
+      );
+      const idx = (py * w + px) * 4;
+      colImg.data[idx] = rgb[0]; colImg.data[idx + 1] = rgb[1]; colImg.data[idx + 2] = rgb[2]; colImg.data[idx + 3] = 255;
+      if (bumpImg) {
+        const b = Math.round(heightVal * 255);
+        bumpImg.data[idx] = bumpImg.data[idx + 1] = bumpImg.data[idx + 2] = b; bumpImg.data[idx + 3] = 255;
+      }
+      if (roughImg) {
+        roughImg.data[idx] = roughImg.data[idx + 1] = roughImg.data[idx + 2] = roughVal; roughImg.data[idx + 3] = 255;
+      }
+    }
+  }
+
+  colCtx.putImageData(colImg, 0, 0);
+  if (bumpCtx && bumpImg) bumpCtx.putImageData(bumpImg, 0, 0);
+  if (roughCtx && roughImg) roughCtx.putImageData(roughImg, 0, 0);
+  return { colCanvas, bumpCanvas, roughCanvas };
+}
+
+function getEarthCloudMaterial() {
+  return getSharedMat('pl_earth_clouds_mat', () => {
+    const tex = getSharedTex('pl_earth_clouds_tex', () => {
+      const w = 256, h = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      for (let py = 0; py < h; py++) {
+        const theta = ((py + 0.5) / h) * Math.PI;
+        const sinT = Math.sin(theta), cosT = Math.cos(theta);
+        for (let px = 0; px < w; px++) {
+          const phi = ((px + 0.5) / w) * Math.PI * 2;
+          const n = fbm3(sinT * Math.cos(phi) * 3.8, cosT * 3.8, sinT * Math.sin(phi) * 3.8, 709, 4);
+          const alpha = n > 0.54 ? Math.min(220, Math.round(((n - 0.54) / 0.30) * 235)) : 0;
+          const idx = (py * w + px) * 4;
+          img.data[idx] = img.data[idx + 1] = img.data[idx + 2] = 255; img.data[idx + 3] = alpha;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      const t = new THREE.CanvasTexture(canvas);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = THREE.RepeatWrapping;
+      t.needsUpdate = true;
+      return t;
+    });
+    return new THREE.MeshStandardMaterial({ map: tex, transparent: true, opacity: 0.85, roughness: 0.9, depthWrite: false });
+  });
+}
+
+function getFresnelMaterial(hexColor, power = 3.2, intensity = 0.85) {
+  const key = `pl_fresnel_${hexColor}_${power}_${intensity}`;
+  return getSharedMat(key, () => new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(hexColor) },
+      uPower: { value: power },
+      uIntensity: { value: intensity }
+    },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uPower;
+      uniform float uIntensity;
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      void main() {
+        float rim = 1.0 - max(dot(vNormal, vViewDir), 0.0);
+        gl_FragColor = vec4(uColor, pow(rim, uPower) * uIntensity);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  }));
 }
 
 function getPlanetMaterial(value) {
   const tier = getTier(value);
-  if (planetMatCache.has(tier.id)) return planetMatCache.get(tier.id);
-  const map = createPlanetTexture(value);
+  return getSharedMat(`pl_mat_${tier.id}`, () => {
+    if (tier.id === 'black_hole') return new THREE.MeshBasicMaterial({ color: 0x020204 });
 
-  const props = {
-    map,
-    roughness: tier.roughness,
-    metalness: tier.id === 'black_hole' ? 0.0 : 0.08
-  };
-  if (tier.emissive) {
-    props.emissive = new THREE.Color(tier.emissive);
-    props.emissiveIntensity = tier.emissiveIntensity ?? 0.5;
-  }
-  const mat = tier.id === 'black_hole'
-    ? new THREE.MeshBasicMaterial({ color: 0x050508 })
-    : new THREE.MeshStandardMaterial(props);
+    const { colCanvas, bumpCanvas, roughCanvas } = buildSphericalPlanetMaps(value);
+    const map = getSharedTex(`pl_tex_${tier.id}`, () => {
+      const tex = new THREE.CanvasTexture(colCanvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.needsUpdate = true;
+      return tex;
+    });
 
-  planetMatCache.set(tier.id, mat);
-  return mat;
+    const props = { map, roughness: roughCanvas ? 1.0 : tier.roughness, metalness: 0.06 };
+    if (bumpCanvas) {
+      props.bumpMap = getSharedTex(`pl_bump_${tier.id}`, () => {
+        const bt = new THREE.CanvasTexture(bumpCanvas);
+        bt.wrapS = THREE.RepeatWrapping;
+        bt.needsUpdate = true;
+        return bt;
+      });
+      props.bumpScale = tier.bumpScale;
+    }
+    if (roughCanvas) {
+      props.roughnessMap = getSharedTex(`pl_rough_${tier.id}`, () => {
+        const rt = new THREE.CanvasTexture(roughCanvas);
+        rt.wrapS = THREE.RepeatWrapping;
+        rt.needsUpdate = true;
+        return rt;
+      });
+    }
+    if (tier.emissiveIntensity) {
+      props.emissive = new THREE.Color(0xFFFFFF);
+      props.emissiveMap = map;
+      props.emissiveIntensity = tier.emissiveIntensity;
+    }
+    return new THREE.MeshStandardMaterial(props);
+  });
 }
 
-function getLabelSprite(labelText, depthTest = false, isBomb = false) {
-  const key = `${labelText}${isBomb ? '_b' : ''}`;
-  let tex = labelTexCache.get(key);
-  if (!tex) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 160;
-    canvas.height = 80;
-    const ctx = canvas.getContext('2d');
+function getRadialRingGeometry(innerR, outerR, segs) {
+  const key = `pl_ring_geo_${innerR.toFixed(3)}_${outerR.toFixed(3)}_${segs}`;
+  return getSharedGeo(key, () => {
+    const geo = new THREE.RingGeometry(innerR, outerR, segs, 1);
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    const v3 = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v3.fromBufferAttribute(pos, i);
+      const u = THREE.MathUtils.clamp((v3.length() - innerR) / Math.max(0.0001, outerR - innerR), 0, 1);
+      const angle = (Math.atan2(v3.y, v3.x) + Math.PI) / (Math.PI * 2);
+      uv.setXY(i, u, angle);
+    }
+    uv.needsUpdate = true;
+    return geo;
+  });
+}
 
-    ctx.fillStyle = isBomb ? 'rgba(127, 29, 29, 0.90)' : 'rgba(10, 14, 24, 0.80)';
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(14, 12, 132, 56, 20);
-    else ctx.rect(14, 12, 132, 56);
-    ctx.fill();
-    ctx.strokeStyle = isBomb ? '#EF4444' : 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
+function getRingMaterial(style, additive = false) {
+  return getSharedMat(`pl_ring_mat_${style}`, () => {
+    const tex = getSharedTex(`pl_ring_tex_${style}`, () => {
+      const w = 256, h = style === 'accretion' ? 64 : 8;
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
 
-    const text = String(labelText);
-    const fontSize = text.length >= 4 ? 30 : text.length === 3 ? 36 : 42;
-    ctx.font = `900 ${fontSize}px "Outfit", "Be Vietnam Pro", sans-serif`;
-    ctx.fillStyle = text === '★' ? '#FDE047' : isBomb ? '#FECACA' : '#FFFFFF';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 80, 42);
+      if (style === 'saturn') {
+        grad.addColorStop(0.00, 'rgba(230,201,138,0.0)');
+        grad.addColorStop(0.08, 'rgba(196,164,110,0.45)');
+        grad.addColorStop(0.22, 'rgba(232,206,154,0.82)');
+        grad.addColorStop(0.45, 'rgba(248,234,196,0.92)');
+        grad.addColorStop(0.57, 'rgba(205,172,110,0.85)');
+        grad.addColorStop(0.62, 'rgba(20,16,12,0.06)');
+        grad.addColorStop(0.68, 'rgba(236,214,164,0.82)');
+        grad.addColorStop(0.84, 'rgba(210,180,124,0.58)');
+        grad.addColorStop(0.95, 'rgba(190,158,104,0.28)');
+        grad.addColorStop(1.00, 'rgba(190,158,104,0.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      } else if (style === 'accretion') {
+        grad.addColorStop(0.00, 'rgba(255,255,255,0.0)');
+        grad.addColorStop(0.09, 'rgba(255,252,235,1.0)');
+        grad.addColorStop(0.24, 'rgba(255,204,64,0.96)');
+        grad.addColorStop(0.54, 'rgba(255,102,0,0.80)');
+        grad.addColorStop(0.84, 'rgba(176,24,0,0.35)');
+        grad.addColorStop(1.00, 'rgba(100,0,0,0.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 18; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,245,200,0.28)' : 'rgba(120,20,0,0.24)';
+          ctx.fillRect(20 + (i * 11) % 180, (i * 7) % h, 26 + (i % 4) * 14, 2);
+        }
+      } else {
+        grad.addColorStop(0.00, 'rgba(186,230,253,0.0)');
+        grad.addColorStop(0.32, 'rgba(186,230,253,0.55)');
+        grad.addColorStop(0.68, 'rgba(224,242,254,0.48)');
+        grad.addColorStop(1.00, 'rgba(186,230,253,0.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
 
-    tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    labelTexCache.set(key, tex);
-  }
+      const t = new THREE.CanvasTexture(canvas);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapT = THREE.RepeatWrapping;
+      t.needsUpdate = true;
+      return t;
+    });
 
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest, depthWrite: false });
-  const sprite = new THREE.Sprite(mat);
-  sprite.renderOrder = depthTest ? 30 : 120;
-  return sprite;
+    return new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
+    });
+  });
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function getLabelSpriteMaterial(labelText, accentHex, depthTest = false, isBomb = false) {
+  const key = `${labelText}_${isBomb ? 'b' : (accentHex || 'w')}_${depthTest ? 'd' : 'n'}`;
+  return getSharedMat(`pl_label_mat_${key}`, () => {
+    const tex = getSharedTex(`pl_label_tex_${labelText}_${isBomb ? 'b' : (accentHex || 'w')}`, () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 160; canvas.height = 76;
+      const ctx = canvas.getContext('2d');
+      const text = String(labelText);
+
+      drawRoundedRectPath(ctx, 14, 12, 132, 52, 22);
+      ctx.fillStyle = isBomb ? 'rgba(127, 29, 29, 0.90)' : 'rgba(8, 12, 22, 0.82)';
+      ctx.fill();
+      ctx.strokeStyle = isBomb ? '#EF4444' : (accentHex || 'rgba(255, 255, 255, 0.55)');
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+
+      const fontSize = text.length >= 4 ? 30 : text.length === 3 ? 36 : 40;
+      ctx.font = `900 ${fontSize}px "Outfit", "Be Vietnam Pro", sans-serif`;
+      ctx.fillStyle = text === '★' ? '#FDE047' : isBomb ? '#FECACA' : '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 80, 39);
+
+      const t = new THREE.CanvasTexture(canvas);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.needsUpdate = true;
+      return t;
+    });
+    return new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest, depthWrite: false });
+  });
 }
 
 function getSphereGeometry(radius, quality) {
-  const segs = quality === 'low' ? 16 : 24;
-  const key = `sph_${radius.toFixed(3)}_${segs}`;
-  if (!geoCache.has(key)) {
-    geoCache.set(key, new THREE.SphereGeometry(radius, segs, segs));
-  }
-  return geoCache.get(key);
-}
-
-function getRingGeometry(innerR, outerR, quality) {
-  const segs = quality === 'low' ? 24 : 40;
-  const key = `ring_${innerR.toFixed(3)}_${outerR.toFixed(3)}_${segs}`;
-  if (!geoCache.has(key)) {
-    geoCache.set(key, new THREE.RingGeometry(innerR, outerR, segs));
-  }
-  return geoCache.get(key);
+  const segs = quality === 'low' ? 18 : 28;
+  return getSharedGeo(`pl_sph_${radius.toFixed(3)}_${segs}`, () => new THREE.SphereGeometry(radius, segs, segs));
 }
 
 export function createPlanetaryTileMesh(value, { radius = 0.62, maxRingOuter = 0.86, quality = 'medium', showLabel = true, isWildcard = false, isBomb = false, bombCountdown = 0, depthTestLabel = false } = {}) {
   const group = new THREE.Group();
-  const tier = getTier(isWildcard ? 4096 : value);
+  const effVal = isWildcard ? 4096 : value;
+  const tier = getTier(effVal);
+  const bodyRadius = radius * (tier.bodyScale ?? 1.0);
 
   // Clone material per tile so Tile3D.disposeClonedMaterials & setSliceDim stay isolated per instance
-  const planet = new THREE.Mesh(getSphereGeometry(radius, quality), getPlanetMaterial(isWildcard ? 4096 : value).clone());
+  const planet = new THREE.Mesh(getSphereGeometry(bodyRadius, quality), getPlanetMaterial(effVal).clone());
   planet.name = 'planet_body';
-  planet.castShadow = tier.id !== 'sun' && tier.id !== 'supernova';
+  planet.castShadow = tier.id !== 'sun' && tier.id !== 'supernova' && tier.id !== 'black_hole';
   planet.receiveShadow = true;
   group.add(planet);
 
-  if (tier.atmosphere) {
-    const atmoGeo = getSphereGeometry(radius * 1.07, quality);
-    const atmoMat = new THREE.MeshBasicMaterial({
-      color: tier.atmosphere,
-      transparent: true,
-      opacity: 0.18,
-      side: THREE.BackSide,
-      depthWrite: false
-    });
-    group.add(new THREE.Mesh(atmoGeo, atmoMat));
+  let clouds = null;
+  if (tier.clouds) {
+    clouds = new THREE.Mesh(getSphereGeometry(bodyRadius * 1.028, quality), getEarthCloudMaterial().clone());
+    clouds.name = 'planet_clouds';
+    group.add(clouds);
   }
 
+  if (tier.atmosphere) {
+    const atmo = new THREE.Mesh(
+      getSphereGeometry(bodyRadius * 1.06, quality),
+      getFresnelMaterial(tier.atmosphere, 3.0, 0.78).clone()
+    );
+    group.add(atmo);
+  }
+
+  let ring = null;
   if (tier.ring) {
-    // Keep rings inside tile half-pitch so adjacent Saturn / Black Hole tiles never clip each other
-    const outerR = Math.min(radius * tier.ring.outer, maxRingOuter);
-    const innerR = Math.min(radius * tier.ring.inner, outerR * 0.72);
-    const ringGeo = getRingGeometry(innerR, outerR, quality);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: tier.ring.color,
-      transparent: true,
-      opacity: tier.ring.opacity,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: tier.ring.additive ? THREE.AdditiveBlending : THREE.NormalBlending
-    });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
+    const ringSegs = quality === 'low' ? 32 : 48;
+    const outerR = Math.min(bodyRadius * tier.ring.outer, maxRingOuter);
+    const innerR = Math.min(bodyRadius * tier.ring.inner, outerR * 0.72);
+    ring = new THREE.Mesh(getRadialRingGeometry(innerR, outerR, ringSegs), getRingMaterial(tier.ring.style, Boolean(tier.ring.additive)).clone());
     ring.rotation.x = tier.ring.tiltX;
-    ring.rotation.y = 0.25;
+    ring.rotation.y = 0.22;
     ring.name = 'planet_ring';
     group.add(ring);
   }
 
-  if (tier.glow) {
-    const haloGeo = getSphereGeometry(radius * 1.22, 'low');
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: tier.glow,
-      transparent: true,
-      opacity: 0.24,
-      side: THREE.BackSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    });
-    const halo = new THREE.Mesh(haloGeo, haloMat);
+  let halo = null;
+  if (tier.fresnelGlow) {
+    const glowScale = tier.photonRing ? 1.12 : 1.18;
+    const glowPower = tier.photonRing ? 2.2 : 2.6;
+    halo = new THREE.Mesh(
+      getSphereGeometry(bodyRadius * glowScale, quality),
+      getFresnelMaterial(tier.fresnelGlow, glowPower, tier.photonRing ? 1.35 : 1.05).clone()
+    );
     halo.name = 'planet_halo';
     group.add(halo);
   }
 
   if (showLabel) {
     const labelText = isWildcard ? '★' : (isBomb ? `💣${bombCountdown}` : String(value));
-    const sprite = getLabelSprite(labelText, depthTestLabel, isBomb);
-    sprite.scale.set(radius * 1.35, radius * 0.68, 1);
-    sprite.position.y = radius * 1.15;
+    const sprite = new THREE.Sprite(getLabelSpriteMaterial(labelText, tier.accent, depthTestLabel, isBomb).clone());
+    sprite.renderOrder = depthTestLabel ? 30 : 120;
+    sprite.scale.set(radius * 1.28, radius * 0.62, 1);
+    sprite.position.y = radius * 1.12;
     group.add(sprite);
   }
 
   group.userData.tileStyle = 'planetary_evolution';
   group.userData.tierId = tier.id;
   group.userData.spinSpeed = tier.spin;
+  group.userData.animTime = 0;
   group.userData._body = planet;
-  group.userData._ring = group.getObjectByName('planet_ring') || null;
-  group.userData._halo = group.getObjectByName('planet_halo') || null;
+  group.userData._clouds = clouds;
+  group.userData._ring = ring;
+  group.userData._halo = halo;
   return group;
 }
 
-export function updatePlanetaryTileMesh(group, dt, now = performance.now()) {
+export function updatePlanetaryTileMesh(group, dt) {
   if (!group) return;
   const ud = group.userData;
-  const body = ud._body || (ud._body = group.getObjectByName('planet_body'));
-  if (body) {
-    body.rotation.y += dt * (ud.spinSpeed ?? 0.35);
-  }
-  const ring = ud._ring;
-  if (ring && ud.tierId === 'black_hole') {
-    ring.rotation.z += dt * 1.8;
-  }
-  const halo = ud._halo;
-  if (halo) {
-    halo.scale.setScalar(1 + 0.06 * Math.sin(now * 0.004));
-  }
+  ud.animTime = (ud.animTime || 0) + dt;
+  if (ud._body) ud._body.rotation.y += dt * (ud.spinSpeed ?? 0.35);
+  if (ud._clouds) ud._clouds.rotation.y += dt * 0.52;
+  if (ud._ring && ud.tierId === 'black_hole') ud._ring.rotation.z += dt * 1.9;
+  if (ud._halo) ud._halo.scale.setScalar(1 + 0.04 * Math.sin(ud.animTime * 4));
 }
 
 export function disposePlanetaryCache() {
-  for (const mat of planetMatCache.values()) mat.dispose();
-  planetMatCache.clear();
-  for (const tex of planetTexCache.values()) tex.dispose();
-  planetTexCache.clear();
-  for (const tex of labelTexCache.values()) tex.dispose();
-  labelTexCache.clear();
-  for (const geo of geoCache.values()) geo.dispose();
-  geoCache.clear();
+  for (const mat of cache.materials.values()) mat.dispose();
+  cache.materials.clear();
+  for (const tex of cache.textures.values()) tex.dispose();
+  cache.textures.clear();
+  for (const geo of cache.geometries.values()) geo.dispose();
+  cache.geometries.clear();
 }

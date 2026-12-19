@@ -108,6 +108,7 @@ export class Tile3D {
       if (!mat || disposed.has(mat)) return;
       disposed.add(mat);
       gsap.killTweensOf(mat);
+      if (mat.uniforms?.uIntensity) gsap.killTweensOf(mat.uniforms.uIntensity);
       if (mat.dispose) mat.dispose();
     };
     const disposeBranch = (root) => {
@@ -683,22 +684,23 @@ export class Tile3D {
       ease: 'power2.out'
     });
 
+    const dimMat = (mat) => {
+      if (mat.isShaderMaterial && mat.uniforms?.uIntensity) {
+        if (mat.userData.baseIntensity === undefined) mat.userData.baseIntensity = mat.uniforms.uIntensity.value;
+        gsap.to(mat.uniforms.uIntensity, { value: mat.userData.baseIntensity * finalOpacity, duration: 0.25 });
+        return;
+      }
+      if (mat.userData.baseOpacity === undefined) mat.userData.baseOpacity = mat.opacity;
+      mat.transparent = true;
+      gsap.to(mat, { opacity: mat.userData.baseOpacity * finalOpacity, duration: 0.25 });
+    };
+
     this.group.traverse((child) => {
       if (child.isMesh) {
-        if (Array.isArray(child.material)) {
-          child.material.forEach((mat) => {
-            mat.transparent = true;
-            gsap.to(mat, { opacity: finalOpacity, duration: 0.25 });
-          });
-        } else if (child.material) {
-          child.material.transparent = true;
-          gsap.to(child.material, { opacity: finalOpacity, duration: 0.25 });
-        }
+        if (Array.isArray(child.material)) child.material.forEach(dimMat);
+        else if (child.material) dimMat(child.material);
       }
-      if (child.isSprite && child.material) {
-        child.material.transparent = true;
-        gsap.to(child.material, { opacity: finalOpacity, duration: 0.25 });
-      }
+      if (child.isSprite && child.material) dimMat(child.material);
     });
   }
 
@@ -918,9 +920,9 @@ export class Tile3D {
       if (this.blackHoleDisk) this.blackHoleDisk.rotation.z += delta * 3.6;
       if (this.einsteinRing) this.einsteinRing.rotation.y += delta * 0.9;
     } else if (effShape === 'planetary_evolution') {
-      updatePlanetaryTileMesh(this.innerMesh, delta, now);
+      updatePlanetaryTileMesh(this.innerMesh, delta);
     } else if (effShape === 'minecraft_evolution') {
-      updateMinecraftTileMesh(this.innerMesh, delta, now);
+      updateMinecraftTileMesh(this.innerMesh, delta);
     }
 
     if (this.bombRing) {

@@ -16,7 +16,7 @@
   <!-- Preload critical ES module graph in parallel over HTTP/2 for faster 4G cold start -->
   <link rel="modulepreload" href="./libs/three.module.js">
   <link rel="modulepreload" href="./libs/gsap.module.js">
-  <link rel="modulepreload" href="./src/main.js?v=8.0.5">
+  <link rel="modulepreload" href="./src/main.js?v=8.0.6">
   <link rel="modulepreload" href="./src/sceneManager.js">
   <link rel="modulepreload" href="./src/textureManager.js">
   <link rel="modulepreload" href="./src/tile.js">
@@ -57,10 +57,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./src/styles/base.css?v=8.0.5">
-  <link rel="stylesheet" href="./src/styles/hud.css?v=8.0.5">
-  <link rel="stylesheet" href="./src/styles/modals.css?v=8.0.5">
-  <link rel="stylesheet" href="./src/styles/themes.css?v=8.0.5">
+  <link rel="stylesheet" href="./src/styles/base.css?v=8.0.6">
+  <link rel="stylesheet" href="./src/styles/hud.css?v=8.0.6">
+  <link rel="stylesheet" href="./src/styles/modals.css?v=8.0.6">
+  <link rel="stylesheet" href="./src/styles/themes.css?v=8.0.6">
   <script>
     if ('serviceWorker' in navigator) {
       const hadController = Boolean(navigator.serviceWorker.controller);
@@ -72,8 +72,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController) return;
         try {
-          if (!sessionStorage.getItem('sw_reloaded_805')) {
-            sessionStorage.setItem('sw_reloaded_805', '1');
+          if (!sessionStorage.getItem('sw_reloaded_806')) {
+            sessionStorage.setItem('sw_reloaded_806', '1');
             window.location.reload();
           }
         } catch {}
@@ -1301,6 +1301,6 @@
   </div>
 
   <!-- Main Game Script -->
-  <script type="module" src="./src/main.js?v=8.0.5"></script>
+  <script type="module" src="./src/main.js?v=8.0.6"></script>
 </body>
 </html>
