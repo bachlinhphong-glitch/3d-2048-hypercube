@@ -69,6 +69,7 @@ export class Tile3D {
     this.buildGeometry();
 
     const pos = getGridPosition(this.layer, this.row, this.col);
+    this._baseY = pos.y;
     this.group.position.set(pos.x, pos.y, pos.z);
 
     this.group.scale.set(0, 0, 0);
@@ -429,7 +430,7 @@ export class Tile3D {
       const mats = textureManager.getTileMaterials(this.value, this.isBomb, this.bombCountdown, this.isWildcard);
       const sideClone = mats[0].clone();
       const faceClone = mats[2].clone();
-      this.innerMesh = new THREE.Mesh(geo, [sideClone, sideClone, faceClone, sideClone, sideClone, sideClone]);
+      this.innerMesh = new THREE.Mesh(geo, [sideClone, faceClone]);
       this.group.add(this.innerMesh);
       if (this.value === 1024 && !this.isBomb) this.buildPrestige1024Aura(size);
       else if (this.value >= 2048 && !this.isBomb) this.buildPrestige2048Aura(size);
@@ -706,6 +707,7 @@ export class Tile3D {
 
   updateExplodedPosition(duration = 0.32) {
     const targetPos = getGridPosition(this.layer, this.row, this.col);
+    this._baseY = targetPos.y;
     return gsap.to(this.group.position, {
       y: targetPos.y,
       duration: duration,
@@ -751,6 +753,7 @@ export class Tile3D {
     this.row = targetRow;
     this.col = targetCol;
     const targetPos = getGridPosition(targetLayer, targetRow, targetCol);
+    this._baseY = targetPos.y;
 
     this._clearAllOutlines();
     this.isSelected = false;
@@ -932,9 +935,9 @@ export class Tile3D {
     // High Quality Kinematics: Subtle Living Micro-Breathing for Grand Tiles (>= 1024)
     const isHigh = (tileGraphicsQuality === 'high' || window.gameApp?.graphicsQuality === 'high');
     if (isHigh && this.value >= 1024 && !this.isHeld && !this.isSelected) {
-      const basePos = getGridPosition(this.layer, this.row, this.col);
-      if (Math.abs(this.group.position.y - basePos.y) < 0.1) {
-        this.group.position.y = basePos.y + Math.sin(now * 0.002 + this.id) * 0.012;
+      const baseY = this._baseY ?? getGridPosition(this.layer, this.row, this.col).y;
+      if (Math.abs(this.group.position.y - baseY) < 0.1) {
+        this.group.position.y = baseY + Math.sin(now * 0.002 + this.id) * 0.012;
       }
     }
   }

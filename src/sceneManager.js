@@ -3,10 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import gsap from 'gsap';
 
 export class SceneManager {
-  constructor(container) {
+  constructor(container, initialTheme = 'galaxy', initialQuality = null) {
     this.container = container;
     this.mode = '4x4';
-    this.theme = 'cat_moon'; // 'cat_moon', 'elmo_fire', 'patrick_space', 'galaxy', etc.
+    this.theme = initialTheme || 'galaxy';
+    this._appliedTheme = null;
     this.backgroundCache = new Map();
     this._lights = [];
     this._envMapTarget = null;
@@ -21,13 +22,15 @@ export class SceneManager {
     this.defaultCamPos3x3 = new THREE.Vector3(6.0, 11.2, 11.0);
     this.defaultTarget3x3 = new THREE.Vector3(0, 1.8, 0.2);
 
-    // Pre-allocated mobile targets & zero-allocation scratch vector for render loop
+    // Pre-allocated mobile & boss targets + zero-allocation scratch vector for render loop
     // Vertically elevated mobile framing: centers the 3D board between the 2-row top HUD and bottom spell bar
     this.defaultTargetMobile4x4 = new THREE.Vector3(0, -0.3, -0.4);
     this.defaultCamPosMobile4x4 = new THREE.Vector3(0, 12.2, 11.2);
 
     this.defaultTargetMobile3x3 = new THREE.Vector3(0, 1.2, -0.2);
     this.defaultCamPosMobile3x3 = new THREE.Vector3(5.4, 11.6, 12.0);
+    this._bossTargetDesktop = new THREE.Vector3(0, 1.85, -1.2);
+    this._bossTargetMobile = new THREE.Vector3(0, 2.2, -1.2);
     this.camImpulseOffset = new THREE.Vector3();
 
     this.initScene();
@@ -38,10 +41,11 @@ export class SceneManager {
     this.initThemeDecorations();
     this.setTheme(this.theme);
     this.initControls();
-    let savedGraphics = 'medium';
-    try { savedGraphics = localStorage.getItem('3d2048_graphics_quality') || 'medium'; } catch {}
+    let savedGraphics = initialQuality || 'medium';
+    if (!initialQuality) {
+      try { savedGraphics = localStorage.getItem('3d2048_graphics_quality') || 'medium'; } catch {}
+    }
     this.setGraphicsQuality(savedGraphics);
-    this.handleResize();
 
     this._onResize = () => {
       if (this._resizeTimer) clearTimeout(this._resizeTimer);
@@ -164,6 +168,7 @@ export class SceneManager {
       this.backgroundCache.clear();
       this.initEnvironmentMap();
       this.initLights();
+      this._appliedTheme = null;
       this.setTheme(this.theme);
       if (window.gameApp && typeof window.gameApp.handleContextRestored === 'function') {
         window.gameApp.handleContextRestored();
@@ -288,11 +293,13 @@ export class SceneManager {
     // Subtle warm ground fill
     this.fillLight = new THREE.DirectionalLight(0xfef08a, 0.4);
     this.fillLight.position.set(6, -4, -6);
-    // Dynamic Colored PointLights for Hyper Neon Theme
+    // Dynamic Colored PointLights for Hyper Neon / Sunset / Elmo themes (hidden when inactive so PBR shaders skip point-light math)
     this.pointLight1 = new THREE.PointLight(0xff007f, 0, 18);
     this.pointLight1.position.set(4, 6, 4);
+    this.pointLight1.visible = false;
     this.pointLight2 = new THREE.PointLight(0x00f0ff, 0, 18);
     this.pointLight2.position.set(-4, 6, -4);
+    this.pointLight2.visible = false;
 
     this._lights.push(this.ambientLight, this.sunLight, this.rimLight, this.fillLight, this.pointLight1, this.pointLight2);
     this._lights.forEach(light => this.scene.add(light));
@@ -467,6 +474,8 @@ export class SceneManager {
 
   setTheme(themeName) {
     const normalized = themeName === 'zen_clay' ? 'gentle_light' : themeName === 'modern_slate' ? 'gentle_dark' : themeName;
+    if (this._appliedTheme === normalized && normalized !== 'custom') return;
+    this._appliedTheme = normalized;
     this.theme = normalized;
 
     const imageThemes = new Set(['cat_moon', 'elmo_fire', 'patrick_space']);
@@ -526,8 +535,10 @@ export class SceneManager {
     if (p.rim[0] !== null) this.rimLight.color.set(p.rim[0]);
     if (p.rim[1] !== null) this.rimLight.intensity = p.rim[1];
     this.pointLight1.intensity = p.p1 ? p.p1[1] : 0;
+    this.pointLight1.visible = this.pointLight1.intensity > 0;
     if (p.p1) this.pointLight1.color.set(p.p1[0]);
     this.pointLight2.intensity = p.p2 ? p.p2[1] : 0;
+    this.pointLight2.visible = this.pointLight2.intensity > 0;
     if (p.p2) this.pointLight2.color.set(p.p2[0]);
     this.renderer.toneMappingExposure = p.exp;
   }
@@ -683,8 +694,7 @@ export class SceneManager {
   }
 
   _getBossTarget() {
-    const mobile = this._cachedIsMobilePortrait;
-    return new THREE.Vector3(0, mobile ? 2.2 : 1.85, -1.2);
+    return this._cachedIsMobilePortrait ? this._bossTargetMobile : this._bossTargetDesktop;
   }
 
   setBossCamera(active) {

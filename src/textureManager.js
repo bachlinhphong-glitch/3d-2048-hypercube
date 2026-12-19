@@ -9,6 +9,8 @@ export class TextureManager {
     this.textureCache = new Map();
     this.materialCache = new Map();
     this.spriteTextureCache = new Map();
+    this._bombTexQueue = [];
+    this._bombMatQueue = [];
     this.isHyperNeon = false;
     this.currentTheme = 'galaxy';
   }
@@ -53,6 +55,23 @@ export class TextureManager {
       if (tex && tex.dispose) tex.dispose();
     });
     this.spriteTextureCache.clear();
+    this._bombTexQueue.length = 0;
+    this._bombMatQueue.length = 0;
+  }
+
+  _evictBoundedBomb(queue, cacheMap, key, isMaterial = false) {
+    queue.push({ cacheMap, key });
+    while (queue.length > 24) {
+      const oldest = queue.shift();
+      const val = oldest.cacheMap.get(oldest.key);
+      if (!val) continue;
+      oldest.cacheMap.delete(oldest.key);
+      if (isMaterial && Array.isArray(val)) {
+        new Set(val).forEach((m) => m?.dispose?.());
+      } else {
+        val?.dispose?.();
+      }
+    }
   }
 
   getStyle(value) {
@@ -74,7 +93,7 @@ export class TextureManager {
     };
   }
 
-  _finalizeCanvasTexture(canvas, cacheKey, targetCache = this.textureCache) {
+  _finalizeCanvasTexture(canvas, cacheKey, targetCache = this.textureCache, isBomb = false) {
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.generateMipmaps = true;
@@ -83,6 +102,7 @@ export class TextureManager {
     texture.anisotropy = 4;
     texture.needsUpdate = true;
     targetCache.set(cacheKey, texture);
+    if (isBomb) this._evictBoundedBomb(this._bombTexQueue, targetCache, cacheKey, false);
     return texture;
   }
 
@@ -245,7 +265,7 @@ export class TextureManager {
 
     if (isWild) {
       this.drawWildcardFace(ctx, size);
-      return this._finalizeCanvasTexture(canvas, cacheKey, this.textureCache);
+      return this._finalizeCanvasTexture(canvas, cacheKey, this.textureCache, isBomb);
     }
 
     const style = this.getStyle(value);
@@ -258,7 +278,7 @@ export class TextureManager {
     } else {
       this._drawNeonTileFace(ctx, size, value, style, isBomb, bombCountdown);
     }
-    return this._finalizeCanvasTexture(canvas, cacheKey, this.textureCache);
+    return this._finalizeCanvasTexture(canvas, cacheKey, this.textureCache, isBomb);
   }
 
   _drawSpriteBackdropAndRings(ctx, size, value, style, isLight, isBomb) {
@@ -360,15 +380,15 @@ export class TextureManager {
 
     if (isWild) {
       this.drawWildcardSprite(ctx, size);
-      return this._finalizeCanvasTexture(canvas, cacheKey, this.spriteTextureCache);
+      return this._finalizeCanvasTexture(canvas, cacheKey, this.spriteTextureCache, isBomb);
     }
     if (value === 2048 && !isBomb) {
       this.drawGrand2048Sprite(ctx, size, isLight);
-      return this._finalizeCanvasTexture(canvas, cacheKey, this.spriteTextureCache);
+      return this._finalizeCanvasTexture(canvas, cacheKey, this.spriteTextureCache, isBomb);
     }
     if (value === 1024 && !isBomb) {
       this.drawGrand1024Sprite(ctx, size, isLight);
-      return this._finalizeCanvasTexture(canvas, cacheKey, this.spriteTextureCache);
+      return this._finalizeCanvasTexture(canvas, cacheKey, this.spriteTextureCache, isBomb);
     }
 
     const style = this.getStyle(value);
@@ -376,7 +396,7 @@ export class TextureManager {
     this._drawSpriteBackdropAndRings(ctx, size, value, style, isLight, isBomb);
     this._drawSpriteValueLabel(ctx, size, value, style, isLight, isBomb, bombCountdown);
     ctx.restore();
-    return this._finalizeCanvasTexture(canvas, cacheKey, this.spriteTextureCache);
+    return this._finalizeCanvasTexture(canvas, cacheKey, this.spriteTextureCache, isBomb);
   }
 
   _getDigitFontSize(str, sizes = [210, 160, 120, 90]) {
@@ -476,6 +496,7 @@ export class TextureManager {
     ];
 
     this.materialCache.set(matKey, materials);
+    if (isBomb && !isWild) this._evictBoundedBomb(this._bombMatQueue, this.materialCache, matKey, true);
     return materials;
   }
 
@@ -581,6 +602,7 @@ export class TextureManager {
       depthWrite: false
     });
     this.materialCache.set(key, spriteMat);
+    if (isBomb && !isWild) this._evictBoundedBomb(this._bombMatQueue, this.materialCache, key, true);
     return spriteMat;
   }
 
@@ -699,7 +721,7 @@ export class TextureManager {
       ctx.fillText(`💣 ${bombCountdown}`, 256, 366);
     }
 
-    return this._finalizeCanvasTexture(canvas, cacheKey, this.spriteTextureCache);
+    return this._finalizeCanvasTexture(canvas, cacheKey, this.spriteTextureCache, isBomb);
   }
 
   getSculptedBillboardMaterial(value, isBomb = false, bombCountdown = 0, isWildcard = false) {
@@ -718,6 +740,7 @@ export class TextureManager {
       depthWrite: false
     });
     this.materialCache.set(key, spriteMat);
+    if (isBomb && !isWild) this._evictBoundedBomb(this._bombMatQueue, this.materialCache, key, true);
     return spriteMat;
   }
 

@@ -143,7 +143,7 @@ class GameApp {
 
   init3D() {
     try {
-      this.sceneManager = new SceneManager(this.container);
+      this.sceneManager = new SceneManager(this.container, this.currentTheme, this.graphicsQuality);
       this.particleSystem = new ParticleSystem(this.sceneManager.scene);
       this.board = new Board(this.mode, this.currentTheme);
       textureManager.setTheme(this.currentTheme);
@@ -153,7 +153,6 @@ class GameApp {
       this.boss3D = this.bossManager.boss3D;
       if (window.location.search.includes('debug')) window.boss3D = this.boss3D;
 
-      this.sceneManager.setGraphicsQuality?.(this.graphicsQuality);
       this.initInput();
       this.ghostPreview = new GhostPreview(this.sceneManager.scene, this.gameLogic, this);
       this.hudEffects.initFirstSwipeGuide();

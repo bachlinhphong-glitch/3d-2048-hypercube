@@ -78,11 +78,36 @@ export function getSharedPrestigeRubyBead(size) {
   return getSizedGeo(sharedGeos.prestigeBeadRuby, size, () => new THREE.SphereGeometry(size * 0.040, 12, 12));
 }
 
+// Reorder non-indexed RoundedBoxGeometry face vertices into 2 material groups (5 sides+bottom, 1 top) -> 6 to 2 draw calls/cube
+function mergeRoundedBoxGroups(geo) {
+  const posAttr = geo.attributes.position;
+  if (!posAttr || geo.index || posAttr.count % 6 !== 0) return geo;
+  const faceVerts = posAttr.count / 6;
+  const faceOrder = [0, 1, 3, 4, 5, 2]; // +X, -X, -Y, +Z, -Z, then +Y (top)
+  const reorder = (attr) => {
+    const stride = faceVerts * attr.itemSize;
+    const src = attr.array;
+    const dst = new Float32Array(src.length);
+    for (let i = 0; i < 6; i++) {
+      const off = faceOrder[i] * stride;
+      dst.set(src.subarray(off, off + stride), i * stride);
+    }
+    return new THREE.BufferAttribute(dst, attr.itemSize);
+  };
+  geo.setAttribute('position', reorder(posAttr));
+  if (geo.attributes.normal) geo.setAttribute('normal', reorder(geo.attributes.normal));
+  if (geo.attributes.uv) geo.setAttribute('uv', reorder(geo.attributes.uv));
+  geo.clearGroups();
+  geo.addGroup(0, faceVerts * 5, 0);
+  geo.addGroup(faceVerts * 5, faceVerts, 1);
+  return geo;
+}
+
 export function getSharedRoundedBox(size, height) {
   const radius = Math.min(size, height) * 0.18;
   const key = `${size.toFixed(2)}_${height.toFixed(2)}_${radius.toFixed(2)}`;
   if (!sharedGeos.roundedBox.has(key)) {
-    sharedGeos.roundedBox.set(key, new RoundedBoxGeometry(size, height, size, 1, radius));
+    sharedGeos.roundedBox.set(key, mergeRoundedBoxGroups(new RoundedBoxGeometry(size, height, size, 1, radius)));
   }
   return sharedGeos.roundedBox.get(key);
 }

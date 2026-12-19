@@ -1,6 +1,6 @@
 {
   "name": "3d-2048-game",
-  "version": "8.0.7",
+  "version": "8.0.8",
   "description": "Procedural 3D 2048 & 3x3x3 Hypercube built with Native ES Modules, Three.js, and GSAP (zero-build static deployment)",
   "type": "module",
   "scripts": {

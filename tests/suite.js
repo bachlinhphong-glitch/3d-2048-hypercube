@@ -27,6 +27,8 @@ import { GamePersistenceManager } from '../src/persistence.js';
 import { TelemetryController } from '../src/telemetry.js';
 import { PLANETARY_TIERS, createPlanetaryTileMesh, updatePlanetaryTileMesh, disposePlanetaryCache } from '../src/planetaryBlocks.js';
 import { MINECRAFT_TIERS, createMinecraftTileMesh, updateMinecraftTileMesh, disposeMinecraftCache } from '../src/minecraftBlocks.js';
+import { getSharedRoundedBox } from '../src/tileGeometries.js';
+import { textureManager } from '../src/textureManager.js';
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg || 'Assertion failed');
@@ -469,6 +471,20 @@ const SUITES = [
 
         disposePlanetaryCache();
         disposeMinecraftCache();
+      }],
+      ['RoundedBox merges 6 faces into 2 draw groups and TextureManager bounds Rush bomb VRAM cache', () => {
+        const rGeo = getSharedRoundedBox(1.6, 0.8);
+        assertEqual(rGeo.groups.length, 2, 'rounded box emits 2 draw groups instead of 6');
+        assertEqual(rGeo.groups[0].materialIndex, 0);
+        assertEqual(rGeo.groups[1].materialIndex, 1);
+
+        textureManager.disposeAll();
+        for (let cd = 1; cd <= 30; cd++) {
+          textureManager.getTileMaterials(cd % 2 === 0 ? 4 : 8, true, cd, false);
+        }
+        assert(textureManager.textureCache.size <= 24, `expected bounded bomb textures <= 24, got ${textureManager.textureCache.size}`);
+        assert(textureManager.materialCache.size <= 24, `expected bounded bomb materials <= 24, got ${textureManager.materialCache.size}`);
+        textureManager.disposeAll();
       }],
       ['TILE_STYLES, BOSS_SHADERS & BGM_TRACKS define all required tiers/shaders/tracks', () => {
         const tiers = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384];

@@ -37,6 +37,8 @@ export class ParticleSystem {
       this.instancedMesh.setMatrixAt(i, this.dummy.matrix);
     }
     this.instancedMesh.instanceMatrix.needsUpdate = true;
+    this.instancedMesh.visible = false;
+    this.instancedMesh.count = 0;
     this.scene.add(this.instancedMesh);
 
     // Flat pre-allocated TypedArrays for pool state
@@ -126,6 +128,12 @@ export class ParticleSystem {
 
     if (spawned > 0) {
       this.activeCount += spawned;
+      let maxIdx = 0;
+      for (let i = MAX_PARTICLES - 1; i >= 0; i--) {
+        if (this.active[i] === 1) { maxIdx = i + 1; break; }
+      }
+      this.instancedMesh.count = maxIdx;
+      this.instancedMesh.visible = true;
       this.instancedMesh.instanceColor.needsUpdate = true;
       this.instancedMesh.instanceMatrix.needsUpdate = true;
     }
@@ -194,6 +202,7 @@ export class ParticleSystem {
     if (this.activeCount === 0) return;
 
     let matrixNeedsUpdate = false;
+    let maxActiveIdx = 0;
     for (let i = 0; i < MAX_PARTICLES; i++) {
       if (this.active[i] === 1) {
         this.age[i] += delta;
@@ -206,6 +215,7 @@ export class ParticleSystem {
           matrixNeedsUpdate = true;
           continue;
         }
+        maxActiveIdx = i + 1;
 
         // Gravity
         this.velY[i] -= 9.8 * delta * 0.7;
@@ -229,6 +239,10 @@ export class ParticleSystem {
       }
     }
 
+    this.instancedMesh.count = maxActiveIdx;
+    if (this.activeCount === 0) {
+      this.instancedMesh.visible = false;
+    }
     if (matrixNeedsUpdate) {
       this.instancedMesh.instanceMatrix.needsUpdate = true;
     }
@@ -244,6 +258,8 @@ export class ParticleSystem {
       }
     }
     this.activeCount = 0;
+    this.instancedMesh.count = 0;
+    this.instancedMesh.visible = false;
     this.instancedMesh.instanceMatrix.needsUpdate = true;
   }
 

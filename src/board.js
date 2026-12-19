@@ -128,19 +128,25 @@ export class Board {
     const rimMat = new THREE.MeshStandardMaterial({
       color: pal.rimColor, roughness: pal.rimRoughness, metalness: pal.rimMetalness
     });
-    const rimLength = baseWidth - 0.1;
-    const nsGeo = new RoundedBoxGeometry(rimLength, rimHeight, rimThickness, 1, 0.06);
-    const ewGeo = new RoundedBoxGeometry(rimThickness, rimHeight, rimLength, 1, 0.06);
-
-    const northRim = new THREE.Mesh(nsGeo, rimMat);
-    northRim.position.set(0, rimHeight / 2, -(baseDepth / 2 - rimThickness / 2));
-    const southRim = new THREE.Mesh(nsGeo, rimMat);
-    southRim.position.set(0, rimHeight / 2, baseDepth / 2 - rimThickness / 2);
-    const eastRim = new THREE.Mesh(ewGeo, rimMat);
-    eastRim.position.set(baseWidth / 2 - rimThickness / 2, rimHeight / 2, 0);
-    const westRim = new THREE.Mesh(ewGeo, rimMat);
-    westRim.position.set(-(baseWidth / 2 - rimThickness / 2), rimHeight / 2, 0);
-    this.group.add(northRim, southRim, eastRim, westRim);
+    const rimGeo = new RoundedBoxGeometry(baseWidth - 0.1, rimHeight, rimThickness, 1, 0.06);
+    const rims = new THREE.InstancedMesh(rimGeo, rimMat, 4);
+    const dummy = new THREE.Object3D();
+    const halfW = baseWidth / 2 - rimThickness / 2;
+    const halfD = baseDepth / 2 - rimThickness / 2;
+    const transforms = [
+      [0, -halfD, 0],
+      [0, halfD, 0],
+      [halfW, 0, Math.PI / 2],
+      [-halfW, 0, Math.PI / 2]
+    ];
+    for (let i = 0; i < 4; i++) {
+      dummy.position.set(transforms[i][0], rimHeight / 2, transforms[i][1]);
+      dummy.rotation.set(0, transforms[i][2], 0);
+      dummy.updateMatrix();
+      rims.setMatrixAt(i, dummy.matrix);
+    }
+    rims.instanceMatrix.needsUpdate = true;
+    this.group.add(rims);
   }
 
   _addClassicBoardSlots(pal) {
@@ -247,6 +253,8 @@ export class Board {
       opacity: 0.22
     });
 
+    const sharedPlaneGeo = new THREE.PlaneGeometry(cubeSpan - 0.2, cubeSpan - 0.2);
+
     for (let l = 0; l < 3; l++) {
       const vertices = new Float32Array(9 * 72);
       let vOffset = 0;
@@ -291,14 +299,13 @@ export class Board {
       this.group.add(layerCage);
 
       // 4. Layer Separation Guides (Faint glowing planes)
-      const planeGeo = new THREE.PlaneGeometry(cubeSpan - 0.2, cubeSpan - 0.2);
       const planeMat = new THREE.MeshBasicMaterial({
         color: l === 1 ? 0x00f0ff : 0x7928ca,
         transparent: true,
         opacity: 0.04,
         side: THREE.DoubleSide
       });
-      const plane = new THREE.Mesh(planeGeo, planeMat);
+      const plane = new THREE.Mesh(sharedPlaneGeo, planeMat);
       plane.rotation.x = -Math.PI / 2;
       plane.position.set(0, layerY - 0.8, 0);
       this.layerPlanes.push(plane);
