@@ -1,4 +1,4 @@
-const CACHE_NAME = '3d-2048-v8.1.0';
+const CACHE_NAME = '3d-2048-v8.1.1';
 const CACHE_URLS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const CACHE_URLS = [
   './src/styles/modals.css',
   './src/styles/themes.css',
   './src/aiBot.js',
+  './src/arenaStage.js',
   './src/board.js',
   './src/boss3D.js',
   './src/bossManager.js',

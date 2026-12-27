@@ -199,21 +199,16 @@ export class Board {
     baseMesh.position.y = -baseHeight / 2;
     this.group.add(baseMesh);
 
-    if (!isLight && !isDark) {
-      const fieldMesh = new THREE.Mesh(
-        new THREE.RingGeometry(0.1, 7.6, 48),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.18, side: THREE.DoubleSide })
-      );
-      fieldMesh.rotation.x = Math.PI / 2;
-      fieldMesh.position.y = -baseHeight - 0.06;
-      const outerContainment = new THREE.Mesh(
-        new THREE.TorusGeometry(7.8, 0.04, 8, 48),
-        new THREE.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.45 })
-      );
-      outerContainment.rotation.x = Math.PI / 2;
-      outerContainment.position.y = -baseHeight - 0.05;
-      this.group.add(fieldMesh, outerContainment);
-    }
+    // Sculpted architectural sub-plinth grounding the 4x4 board onto the 3D arena floor
+    const plinthGeo = new RoundedBoxGeometry(baseWidth + 0.62, 0.22, baseDepth + 0.62, 1, 0.16);
+    const plinthMat = new THREE.MeshStandardMaterial({
+      color: isLight ? 0xa39385 : isDark ? 0x1b1815 : 0x111723,
+      roughness: isLight ? 0.72 : 0.52,
+      metalness: isLight ? 0.02 : 0.36
+    });
+    const plinthMesh = new THREE.Mesh(plinthGeo, plinthMat);
+    plinthMesh.position.y = -baseHeight - 0.08;
+    this.group.add(plinthMesh);
 
     this._addClassicBoardRims(baseWidth, baseDepth, pal);
     this._addClassicBoardSlots(pal);

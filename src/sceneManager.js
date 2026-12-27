@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import gsap from 'gsap';
+import { createArenaStage, setArenaStageTheme, updateArenaStage, disposeArenaStage } from './arenaStage.js';
 
 export class SceneManager {
   constructor(container, initialTheme = 'galaxy', initialQuality = null) {
@@ -351,6 +352,10 @@ export class SceneManager {
     this.starfield = new THREE.Points(starGeo, starMat);
     this.starfield.visible = true;
     this.scene.add(this.starfield);
+
+    // 3. Architectural Radial-Fade Horizon Stage + Midground Depth Dust
+    this.arenaStage = createArenaStage(this.theme);
+    this.scene.add(this.arenaStage.group);
   }
 
   getBackgroundTexture(themeName) {
@@ -541,10 +546,12 @@ export class SceneManager {
     this.pointLight2.visible = this.pointLight2.intensity > 0;
     if (p.p2) this.pointLight2.color.set(p.p2[0]);
     this.renderer.toneMappingExposure = p.exp;
+    setArenaStageTheme(this.arenaStage, normalized, this.mode);
   }
 
   setMode(mode) {
     this.mode = mode;
+    setArenaStageTheme(this.arenaStage, this.theme, mode);
     this.calibrateZoomBounds();
     this.updateTouchControls();
     this.resetCamera();
@@ -553,8 +560,8 @@ export class SceneManager {
   calibrateZoomBounds() {
     if (!this.controls) return;
     const is3D = this.mode === '3x3x3';
-    this.controls.minDistance = is3D ? 10.5 : 11.2;
-    this.controls.maxDistance = is3D ? 19.5 : 18.5;
+    this.controls.minDistance = is3D ? 10.5 : 10.2;
+    this.controls.maxDistance = is3D ? 24.0 : 23.0;
   }
 
   _isControlsBlocked() {
@@ -832,6 +839,7 @@ export class SceneManager {
       this.starfield.rotation.y = time * 0.012;
       this.starfield.rotation.x = Math.sin(time * 0.008) * 0.03;
     }
+    updateArenaStage(this.arenaStage, time);
 
     // Safeguard: Ensure camera target stays anchored cleanly near active board/boss target
     if (this.controls && this.controls.enabled) {
@@ -929,6 +937,11 @@ export class SceneManager {
       this.neonGrid.geometry?.dispose?.();
       this.neonGrid.material?.dispose?.();
       this.neonGrid = null;
+    }
+    if (this.arenaStage) {
+      this.scene.remove(this.arenaStage.group);
+      disposeArenaStage(this.arenaStage);
+      this.arenaStage = null;
     }
     this._lights?.forEach((l) => { this.scene.remove(l); l.dispose?.(); });
     this._lights = [];

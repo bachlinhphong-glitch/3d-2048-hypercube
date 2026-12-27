@@ -737,6 +737,10 @@ body.theme-gentle_light .header-bar {
   border-color: rgba(0, 0, 0, 0.08);
 }
 
+body.theme-gentle_light .header-divider {
+  background: linear-gradient(180deg, transparent, rgba(119, 110, 101, 0.25), transparent);
+}
+
 body.theme-gentle_light .spell-bar,
 body.theme-gentle_light .boss-hud {
   background: rgba(255, 255, 255, 0.82);
@@ -1377,6 +1381,7 @@ body.in-boss-mode .header-modes-cluster #btn-toggle-rush,
 body.in-boss-mode .header-modes-cluster #btn-quests-toggle,
 body.zen-ui-mode .header-modes-cluster,
 body.zen-ui-mode #spell-bar,
+body.zen-ui-mode .header-divider,
 body.zen-ui-mode #dir-pad,
 body.zen-ui-mode .bottom-bar,
 body.zen-ui-mode .quest-badge,

@@ -30,6 +30,7 @@ import { MINECRAFT_TIERS, createMinecraftTileMesh, updateMinecraftTileMesh, disp
 import { getSharedRoundedBox } from '../src/tileGeometries.js';
 import { textureManager } from '../src/textureManager.js';
 import { Board } from '../src/board.js';
+import { createArenaStage, setArenaStageTheme, updateArenaStage, disposeArenaStage } from '../src/arenaStage.js';
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg || 'Assertion failed');
@@ -498,6 +499,17 @@ const SUITES = [
         assertEqual(board.contactShadows.visible, true);
         assertEqual(board.contactShadows.count, 1);
         board.dispose();
+      }],
+      ['ArenaStage builds radial-fade floor, orbital beacons & depth dust across themes and modes', () => {
+        const stage = createArenaStage('galaxy');
+        assert(stage.floor.material.isShaderMaterial, 'horizon floor uses radial-fade GLSL shader');
+        assertEqual(stage.beacons.count, 8, '8 instanced compass beacons');
+        assertEqual(stage.dust.visible, true, 'depth dust visible on dark galaxy theme');
+        setArenaStageTheme(stage, 'gentle_light', '3x3x3');
+        assertEqual(stage.dust.visible, false, 'depth dust hidden on clean paper light theme');
+        assertEqual(stage.floor.position.y, -1.04, 'stage lowers cleanly for 3x3x3 pedestal');
+        updateArenaStage(stage, 1.5);
+        disposeArenaStage(stage);
       }],
       ['TILE_STYLES, BOSS_SHADERS & BGM_TRACKS define all required tiers/shaders/tracks', () => {
         const tiers = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384];

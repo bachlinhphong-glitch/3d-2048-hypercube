@@ -16,8 +16,9 @@
   <!-- Preload eager ES module graph in parallel over HTTP/2 to eliminate 4G cold-start waterfall -->
   <link rel="modulepreload" href="./libs/three.module.js">
   <link rel="modulepreload" href="./libs/gsap.module.js">
-  <link rel="modulepreload" href="./src/main.js?v=8.1.0">
+  <link rel="modulepreload" href="./src/main.js?v=8.1.1">
   <link rel="modulepreload" href="./src/sceneManager.js">
+  <link rel="modulepreload" href="./src/arenaStage.js">
   <link rel="modulepreload" href="./src/board.js">
   <link rel="modulepreload" href="./src/textureManager.js">
   <link rel="modulepreload" href="./src/tile.js">
@@ -73,10 +74,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./src/styles/base.css?v=8.1.0">
-  <link rel="stylesheet" href="./src/styles/hud.css?v=8.1.0">
-  <link rel="stylesheet" href="./src/styles/modals.css?v=8.1.0">
-  <link rel="stylesheet" href="./src/styles/themes.css?v=8.1.0">
+  <link rel="stylesheet" href="./src/styles/base.css?v=8.1.1">
+  <link rel="stylesheet" href="./src/styles/hud.css?v=8.1.1">
+  <link rel="stylesheet" href="./src/styles/modals.css?v=8.1.1">
+  <link rel="stylesheet" href="./src/styles/themes.css?v=8.1.1">
   <script>
     if ('serviceWorker' in navigator) {
       const hadController = Boolean(navigator.serviceWorker.controller);
@@ -88,8 +89,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController) return;
         try {
-          if (!sessionStorage.getItem('sw_reloaded_810')) {
-            sessionStorage.setItem('sw_reloaded_810', '1');
+          if (!sessionStorage.getItem('sw_reloaded_811')) {
+            sessionStorage.setItem('sw_reloaded_811', '1');
             window.location.reload();
           }
         } catch {}
@@ -155,6 +156,7 @@
       </div>
 
       <!-- Cluster 3 (Center-Right): Shapes & Quick Modes -->
+      <span class="header-divider" aria-hidden="true"></span>
       <div class="header-modes-cluster">
         <div class="shape-quick-wrapper" id="shape-dropdown-wrapper">
           <button id="btn-shape-trigger" class="shape-trigger-btn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Chọn hình khối 3D" data-i18n-title="shape_tooltip">
@@ -186,6 +188,7 @@
       </div>
 
       <!-- Cluster 4 (Right): Primary Actions (Camera Lock + Zen + New Game + Help + Settings) -->
+      <span class="header-divider" aria-hidden="true"></span>
       <div class="header-actions-cluster">
         <button id="btn-camera-lock" class="glass-btn icon-only-btn" data-i18n-title="camera_lock_tooltip" title="Khóa góc nhìn 3D (Cố định camera, chống xoay/zoom nhầm)">
           <svg class="header-icon-svg icon-unlocked" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -477,24 +480,20 @@
       </div>
     </div>
 
-    <!-- Bottom Controls Guide (Sleek Compact Capsule) -->
+    <!-- Bottom Controls Guide (Sleek Context-Aware Whisper Capsule) -->
     <footer class="bottom-bar">
       <div class="hint-compact-pill desktop-only">
         <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> <span data-i18n="hint_slide">Trượt</span></span>
-        <span class="hint-sep">|</span>
-        <span><kbd>E</kbd>/<kbd>Q</kbd> <span data-i18n="hint_layer">Tầng</span></span>
-        <span class="hint-sep">|</span>
+        <span class="hint-sep hint-3d-only">·</span>
+        <span class="hint-3d-only"><kbd>E</kbd>/<kbd>Q</kbd> <span data-i18n="hint_layer">Tầng</span></span>
+        <span class="hint-sep">·</span>
         <span><kbd data-i18n="kbd_right_click">Chuột phải</kbd> <span data-i18n="hint_rotate">Xoay 360°</span></span>
-        <span class="hint-sep">|</span>
+        <span class="hint-sep">·</span>
         <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> <span data-i18n="hint_cam">Camera</span></span>
-        <span class="hint-sep">|</span>
-        <span><kbd>V</kbd> <span data-i18n="hint_slice">Cắt lớp</span></span>
-        <span class="hint-sep">|</span>
+        <span class="hint-sep hint-3d-only">·</span>
+        <span class="hint-3d-only"><kbd>V</kbd> <span data-i18n="hint_slice">Cắt lớp</span></span>
+        <span class="hint-sep">·</span>
         <span><kbd>Shift</kbd> <span data-i18n="hint_ghost">Dự đoán</span></span>
-        <span class="hint-sep">|</span>
-        <span><kbd>H</kbd> <span data-i18n="spell_hint">Gợi ý</span></span>
-        <span class="hint-sep">|</span>
-        <span><kbd>Z</kbd> <span data-i18n="spell_undo">Lùi lại</span></span>
       </div>
       <div class="hint-compact-pill mobile-only">
         <span class="hint-item">
@@ -1317,6 +1316,6 @@
   </div>
 
   <!-- Main Game Script -->
-  <script type="module" src="./src/main.js?v=8.1.0"></script>
+  <script type="module" src="./src/main.js?v=8.1.1"></script>
 </body>
 </html>

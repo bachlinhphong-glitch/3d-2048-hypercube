@@ -453,18 +453,25 @@
   flex-wrap: nowrap;
   white-space: nowrap;
   gap: 8px;
-  background: rgba(13, 17, 23, 0.78);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(13, 17, 23, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 4px 12px;
   font-size: 11px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.75);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  color: rgba(226, 232, 240, 0.72);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
   letter-spacing: 0.2px;
   user-select: none;
+  opacity: 0.72;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.hint-compact-pill:hover {
+  opacity: 0.98;
+  background: rgba(13, 17, 23, 0.82);
 }
 
 .hint-compact-pill > span {
@@ -474,16 +481,23 @@
   white-space: nowrap;
 }
 
+.hint-compact-pill > .hint-3d-only {
+  display: none;
+}
+
+body.mode-3x3x3 .hint-compact-pill > .hint-3d-only {
+  display: inline-flex;
+}
+
 .hint-compact-pill kbd {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #00f0ff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #cbd5e1;
   font-size: 10px;
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 4px;
   font-family: inherit;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .hint-sep {
@@ -1914,42 +1928,57 @@ body.in-app-browser .spell-bar {
   justify-content: space-between;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 12px;
-  max-width: 1200px;
-  width: 98vw;
+  gap: 10px;
+  max-width: 1120px;
+  width: min(96vw, 1120px);
   margin: 0 auto;
   will-change: transform;
   transform: translateZ(0);
-  border-bottom: 2px solid #0f131e;
   z-index: 20;
-  background: rgba(22, 22, 26, 0.78);
+  background: rgba(18, 20, 26, 0.74);
   backdrop-filter: blur(12px) saturate(150%);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 22px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 32px rgba(0, 0, 0, 0.35);
-  padding: 8px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 20px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 30px rgba(0, 0, 0, 0.32);
+  padding: 7px 14px;
   transition: all 0.25s cubic-bezier(0.25, 1, 0.5, 1);
   pointer-events: auto;
 }
 
+.header-divider {
+  width: 1px;
+  height: 22px;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+  flex-shrink: 0;
+}
+
+.header-actions-cluster .icon-only-btn {
+  opacity: 0.78;
+}
+
+.header-actions-cluster .icon-only-btn:hover,
+.header-actions-cluster .icon-only-btn.active {
+  opacity: 1;
+}
+
 .spell-bar {
   position: absolute;
-  bottom: 56px;
+  bottom: 44px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   z-index: 100;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  background: rgba(28, 28, 30, 0.8);
+  background: rgba(22, 24, 30, 0.76);
   backdrop-filter: blur(12px) saturate(150%);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 26px;
-  padding: 6px 10px;
-  gap: 12px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 16px 40px rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 24px;
+  padding: 5px 9px;
+  gap: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 36px rgba(0, 0, 0, 0.36);
   pointer-events: auto;
 }
 
@@ -2094,6 +2123,7 @@ body.in-app-browser .spell-bar {
 }
 
 body.zen-ui .header-modes-cluster,
+body.zen-ui .header-divider,
 body.zen-ui #spell-bar,
 body.zen-ui #dir-pad,
 body.zen-ui .bottom-bar {
@@ -2764,6 +2794,10 @@ body.fever-active #score-badge {
     align-items: center;
     gap: 4px;
     flex-shrink: 0;
+  }
+
+  .header-divider {
+    display: none;
   }
 
   .header-brand-cluster .game-title {

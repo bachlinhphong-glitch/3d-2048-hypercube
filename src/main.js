@@ -30,14 +30,8 @@ import { reconcileSceneTiles, settleInFlightAnimations, _disposeUnmergedSources,
 export { SHAPE_NAMES, SHAPE_I18N_KEYS, GAME_OVER_MEMES };
 
 const MODAL_IDS = [
-  'settings-modal',
-  'welcome-modal',
-  'trophy-modal',
-  'daily-streak-modal',
-  'mode-confirm-modal',
-  'share-modal',
-  'boss-victory-modal',
-  'modal-overlay'
+  'settings-modal', 'welcome-modal', 'trophy-modal', 'daily-streak-modal',
+  'mode-confirm-modal', 'share-modal', 'boss-victory-modal', 'modal-overlay'
 ];
 
 class GameApp {
@@ -149,6 +143,7 @@ class GameApp {
       this.board = new Board(this.mode, this.currentTheme);
       this.sceneManager.scene.add(this.board.group);
       document.body.classList.toggle('graphics-low', this.graphicsQuality === 'low');
+      document.body.classList.toggle('mode-3x3x3', this.mode === '3x3x3');
 
       this.bossManager = new BossManager(this);
       this.boss3D = this.bossManager.boss3D;
@@ -244,6 +239,7 @@ class GameApp {
   switchDimensionMode(newMode) {
     if (this.mode === newMode) return;
     this.mode = newMode;
+    document.body.classList.toggle('mode-3x3x3', newMode === '3x3x3');
     safeStorageSet('3d2048_last_mode', newMode);
     this.board.setMode(newMode);
     this.sceneManager?.setMode?.(newMode);
