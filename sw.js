@@ -1,4 +1,4 @@
-const CACHE_NAME = '3d-2048-v8.1.1';
+const CACHE_NAME = '3d-2048-v8.1.2';
 const CACHE_URLS = [
   './',
   './index.html',
