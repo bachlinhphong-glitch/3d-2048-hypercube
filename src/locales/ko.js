@@ -10,6 +10,8 @@ export default {
   rush_mode_title: '⚡ 타임 러시',
   rush_bomb_active: '💣 시한폭탄',
   rush_tooltip: '25초 타임 러시',
+  mode_menu_label: '모드',
+  mode_menu_tooltip: 'Rush · Boss 모드 선택',
   btn_boss: '보스',
   btn_boss_active: '보스전 중',
   boss_tooltip: '4페이즈 보스전',

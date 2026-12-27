@@ -10,6 +10,8 @@ export default {
   rush_mode_title: '⚡ RUSH',
   rush_bomb_active: '💣 TIME BOMB',
   rush_tooltip: '25s Time Rush',
+  mode_menu_label: 'Modes',
+  mode_menu_tooltip: 'Choose Rush or Boss mode',
   btn_boss: 'BOSS',
   btn_boss_active: 'FIGHTING',
   boss_tooltip: '4-Phase Boss Raid',

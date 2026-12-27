@@ -103,6 +103,7 @@ export class GamePersistenceManager {
         if (textEl) textEl.textContent = t('btn_boss');
       }
     }
+    app.syncModeTriggerUI?.();
   }
 
   _rebuildTilesFromGrid(grid) {
@@ -162,6 +163,7 @@ export class GamePersistenceManager {
       app.rushLevel = data.rushLevel || 1;
       app.gameLogic.rushLevel = app.rushLevel;
       app.updateRushHeatBadge();
+      app.syncModeTriggerUI?.();
 
       app.moveCount = data.moveCount || 0;
       app.elapsedSeconds = data.elapsedSeconds || 0;

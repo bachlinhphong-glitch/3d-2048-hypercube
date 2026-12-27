@@ -297,6 +297,7 @@ class GameApp {
     });
     document.body.classList.add(`theme-${normalized}`);
     document.getElementById('shape-glass-menu')?.classList.toggle('light-theme', normalized === 'gentle_light');
+    document.getElementById('mode-glass-menu')?.classList.toggle('light-theme', normalized === 'gentle_light');
     if (this.isBossRaid) document.body.classList.add('in-boss-mode');
 
     this.sceneManager?.setTheme?.(normalized);
@@ -392,6 +393,7 @@ class GameApp {
     if (this.gameLogic) this.gameLogic.rushLevel = 1;
     this.updateRushHeatBadge();
     this.updateStreakFeverUI();
+    this.syncModeTriggerUI?.();
   }
 
   toggleBossRaid(forceState = null) {
@@ -409,6 +411,7 @@ class GameApp {
     }
     if (this.isBossRaid) this.bossManager.startRaid();
     else this.bossManager.stopRaid();
+    this.syncModeTriggerUI?.();
     this.registerInteraction();
   }
 

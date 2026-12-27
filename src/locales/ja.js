@@ -10,6 +10,8 @@ export default {
   rush_mode_title: '⚡ ラッシュ',
   rush_bomb_active: '💣 時限爆弾',
   rush_tooltip: '25秒タイムラッシュ',
+  mode_menu_label: 'モード',
+  mode_menu_tooltip: 'Rush・Bossモード選択',
   btn_boss: 'ボス',
   btn_boss_active: 'ボス戦中',
   boss_tooltip: '4フェーズ・ボス戦',

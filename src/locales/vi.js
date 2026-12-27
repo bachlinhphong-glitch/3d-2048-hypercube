@@ -10,6 +10,8 @@ export default {
   rush_mode_title: '⚡ ĐUA GIỜ',
   rush_bomb_active: '💣 BOM HẸN GIỜ',
   rush_tooltip: 'Đua giờ 25s',
+  mode_menu_label: 'Chế độ',
+  mode_menu_tooltip: 'Chọn chế độ Rush hoặc Boss',
   btn_boss: 'BOSS',
   btn_boss_active: 'ĐANG ĐẤU',
   boss_tooltip: 'Đấu Trùm 4 Phase',

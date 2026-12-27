@@ -252,8 +252,55 @@ export function _initModesUI() {
   document.getElementById('modal-btn-copy-emoji')?.addEventListener('click', () => this.shareManager.copyEmojiGridSummary());
 
   this.dailyStreak.initUI();
-  document.getElementById('btn-toggle-boss')?.addEventListener('click', () => this.handleBossToggleClick());
-  this.rushToggleBtn?.addEventListener('click', () => this.handleRushToggleClick());
+
+  const modeWrapper = document.getElementById('mode-dropdown-wrapper');
+  const modeTrigger = document.getElementById('btn-mode-trigger');
+  const modeMenu = document.getElementById('mode-glass-menu');
+  const modeLabel = document.getElementById('mode-trigger-label');
+  const closeModeMenu = () => {
+    modeWrapper?.classList.remove('open');
+    modeMenu?.classList.remove('open');
+    modeMenu?.style.setProperty('display', 'none', 'important');
+    modeTrigger?.setAttribute('aria-expanded', 'false');
+  };
+  this._closeModeMenu = closeModeMenu;
+  this.syncModeTriggerUI = () => {
+    if (!modeTrigger || !modeLabel) return;
+    modeTrigger.classList.toggle('active-rush', !!this.isRushMode);
+    modeTrigger.classList.toggle('active-boss', !!this.isBossRaid);
+    if (this.isBossRaid) modeLabel.textContent = t('btn_boss_active') || 'BOSS';
+    else if (this.isRushMode) modeLabel.textContent = t('btn_rush') || 'RUSH';
+    else modeLabel.textContent = t('mode_menu_label') || 'Chế độ';
+  };
+
+  modeTrigger?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (modeWrapper?.classList.contains('open')) {
+      closeModeMenu();
+    } else {
+      this._closeShapeMenu?.();
+      modeMenu?.classList.toggle('light-theme', this.currentTheme === 'gentle_light');
+      modeWrapper?.classList.add('open');
+      modeMenu?.classList.add('open');
+      modeMenu?.style.setProperty('display', 'flex', 'important');
+      modeTrigger.setAttribute('aria-expanded', 'true');
+    }
+    soundManager.playClick();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (modeWrapper?.classList.contains('open') && !modeWrapper.contains(e.target)) closeModeMenu();
+  });
+
+  document.getElementById('btn-toggle-boss')?.addEventListener('click', () => {
+    closeModeMenu();
+    this.handleBossToggleClick();
+  });
+  this.rushToggleBtn?.addEventListener('click', () => {
+    closeModeMenu();
+    this.handleRushToggleClick();
+  });
+  this.syncModeTriggerUI();
 
   if (window.location.search.includes('debug')) {
     window.addEventListener('keydown', (e) => {
@@ -353,12 +400,14 @@ export function _initShapeDropdownUI() {
       shapeGlassMenu.style.setProperty('display', 'none', 'important');
       shapeTriggerBtn.setAttribute('aria-expanded', 'false');
     };
+    this._closeShapeMenu = closeShapeMenu;
 
     shapeTriggerBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (shapeDropdownWrapper?.classList.contains('open') || shapeGlassMenu.classList.contains('open')) {
         closeShapeMenu();
       } else {
+        this._closeModeMenu?.();
         shapeGlassMenu.classList.toggle('light-theme', this.currentTheme === 'gentle_light');
         shapeDropdownWrapper?.classList.add('open');
         shapeGlassMenu.classList.add('open');
@@ -788,6 +837,7 @@ export function updateDynamicLanguageTexts() {
   if (bgmLabel) bgmLabel.textContent = soundManager.bgmPlaying ? t('btn_bgm_on') : t('btn_bgm_off');
   const rushText = this.rushToggleBtn?.querySelector('.btn-text');
   if (rushText) rushText.textContent = t('btn_rush') || 'RUSH';
+  this.syncModeTriggerUI?.();
   const mobileRotate = document.getElementById('hint-mobile-rotate-text');
   if (mobileRotate) mobileRotate.textContent = this.isCameraLocked ? (t('hint_mobile_cam_locked') || 'Đã khóa góc') : (t('hint_mobile_rotate') || '2 ngón xoay');
 }

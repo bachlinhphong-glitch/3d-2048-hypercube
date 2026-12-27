@@ -453,25 +453,26 @@
   flex-wrap: nowrap;
   white-space: nowrap;
   gap: 8px;
-  background: rgba(13, 17, 23, 0.56);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(15, 20, 30, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
-  padding: 4px 12px;
-  font-size: 11px;
+  padding: 5px 14px;
+  font-size: 11.5px;
   font-weight: 500;
-  color: rgba(226, 232, 240, 0.72);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  color: rgba(241, 245, 249, 0.88);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 6px 20px rgba(0, 0, 0, 0.38);
   letter-spacing: 0.2px;
   user-select: none;
-  opacity: 0.72;
-  transition: opacity 0.2s ease, background 0.2s ease;
+  opacity: 0.92;
+  transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
 .hint-compact-pill:hover {
-  opacity: 0.98;
-  background: rgba(13, 17, 23, 0.82);
+  opacity: 1;
+  background: rgba(15, 20, 30, 0.9);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 .hint-compact-pill > span {
@@ -490,18 +491,21 @@ body.mode-3x3x3 .hint-compact-pill > .hint-3d-only {
 }
 
 .hint-compact-pill kbd {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-bottom-width: 2px;
+  border-bottom-color: rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
   font-size: 10px;
   font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 4px;
+  padding: 1px 6px;
+  border-radius: 5px;
   font-family: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .hint-sep {
-  color: rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.36);
   font-size: 11px;
   user-select: none;
 }
@@ -1929,18 +1933,18 @@ body.in-app-browser .spell-bar {
   align-items: center;
   flex-wrap: nowrap;
   gap: 10px;
-  max-width: 1120px;
-  width: min(96vw, 1120px);
+  max-width: 1020px;
+  width: min(96vw, 1020px);
   margin: 0 auto;
   will-change: transform;
   transform: translateZ(0);
-  z-index: 20;
-  background: rgba(18, 20, 26, 0.74);
+  z-index: 110;
+  background: rgba(18, 20, 26, 0.76);
   backdrop-filter: blur(12px) saturate(150%);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 20px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 30px rgba(0, 0, 0, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 30px rgba(0, 0, 0, 0.34);
   padding: 7px 14px;
   transition: all 0.25s cubic-bezier(0.25, 1, 0.5, 1);
   pointer-events: auto;
@@ -1951,6 +1955,55 @@ body.in-app-browser .spell-bar {
   height: 22px;
   background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.18), transparent);
   flex-shrink: 0;
+}
+
+#btn-zen-mode .icon-zen-on {
+  display: none;
+}
+
+#btn-zen-mode.active .icon-zen-off {
+  display: none;
+}
+
+#btn-zen-mode.active .icon-zen-on {
+  display: block;
+}
+
+.mode-trigger-btn.active-rush {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.18);
+  border-radius: 12px;
+}
+
+.mode-trigger-btn.active-boss {
+  color: #fb7185;
+  background: rgba(244, 63, 94, 0.2);
+  border-radius: 12px;
+}
+
+.mode-glass-dropdown {
+  min-width: 148px;
+  padding: 6px;
+  gap: 5px;
+}
+
+.header-modes-cluster .mode-glass-dropdown .mode-menu-item {
+  width: 100%;
+  min-width: 132px;
+  max-width: none;
+  height: auto;
+  flex: none;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.header-modes-cluster .mode-glass-dropdown .mode-menu-item .btn-text {
+  display: inline-block;
+  font-size: 12px;
 }
 
 .header-actions-cluster .icon-only-btn {
