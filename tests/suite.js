@@ -451,7 +451,11 @@ const SUITES = [
         const bh = createPlanetaryTileMesh(2048, { radius: 0.62, maxRingOuter: 0.86, isBomb: true, bombCountdown: 3 });
         bh.getObjectByName('planet_ring').geometry.computeBoundingSphere();
         assert(bh.getObjectByName('planet_ring').geometry.boundingSphere.radius <= 0.87, 'black hole ring stays inside cell pitch');
-        assert(bh.getObjectByName('planet_halo'), 'black hole has Fresnel photon halo');
+        const lensArch = bh.getObjectByName('planet_lens_arch');
+        assert(lensArch, 'black hole has gravitational lensing arch');
+        lensArch.geometry.computeBoundingSphere();
+        assert(lensArch.geometry.boundingSphere.radius <= 0.87, 'black hole lensing arch stays inside cell pitch');
+        assert(bh.getObjectByName('planet_halo'), 'black hole has Fresnel outer halo');
         updatePlanetaryTileMesh(e1, 0.016);
         updatePlanetaryTileMesh(bh, 0.016);
 
