@@ -670,7 +670,7 @@ export function createPlanetaryTileMesh(value, { radius = 0.62, maxRingOuter = 0
     const sprite = new THREE.Sprite(getLabelSpriteMaterial(labelText, tier.accent, depthTestLabel, isBomb).clone());
     sprite.renderOrder = depthTestLabel ? 30 : 120;
     sprite.scale.set(radius * 1.14, radius * 0.50, 1);
-    sprite.position.y = radius * 0.96;
+    sprite.position.y = depthTestLabel ? radius * 1.18 : radius * 0.96;
     group.add(sprite);
   }
 

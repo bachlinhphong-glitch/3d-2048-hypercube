@@ -682,9 +682,16 @@ export class Tile3D {
         gsap.to(mat.uniforms.uIntensity, { value: mat.userData.baseIntensity * finalOpacity, duration: 0.25 });
         return;
       }
-      if (mat.userData.baseOpacity === undefined) mat.userData.baseOpacity = mat.opacity;
-      mat.transparent = true;
-      gsap.to(mat, { opacity: mat.userData.baseOpacity * finalOpacity, duration: 0.25 });
+      if (mat.userData.baseOpacity === undefined) {
+        mat.userData.baseOpacity = mat.opacity;
+        mat.userData.wasTransparent = mat.transparent;
+      }
+      if (dimmed) mat.transparent = true;
+      gsap.to(mat, {
+        opacity: mat.userData.baseOpacity * finalOpacity,
+        duration: 0.25,
+        onComplete: () => { if (!this.isDimmed && !mat.userData.wasTransparent) mat.transparent = false; }
+      });
     };
 
     this.group.traverse((child) => {

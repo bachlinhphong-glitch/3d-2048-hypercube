@@ -270,15 +270,15 @@ export class Board {
     const pitch = 2.05;
     const cubeSpan = pitch * 3; // ~6.15
 
-    // 1. High-tech Pedestal Base (Dày dặn, bo góc rõ nét)
-    const baseGeo = new RoundedBoxGeometry(8.6, 1.0, 8.6, 1, 0.45);
+    // 1. High-tech Pedestal Base (sits flush below outerLines y=-0.675 and on stage floor y=-1.04)
+    const baseGeo = new RoundedBoxGeometry(8.6, 0.36, 8.6, 1, 0.14);
     const baseMat = new THREE.MeshStandardMaterial({
       color: 0x161c28,
       roughness: 0.4,
       metalness: 0.4
     });
     const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-    baseMesh.position.y = -0.5;
+    baseMesh.position.y = -0.86;
     this.group.add(baseMesh);
 
     // 2. Outer Hypercube Wireframe Casing
@@ -289,6 +289,7 @@ export class Board {
       color: 0x38bdf8,
       transparent: true,
       opacity: 0.45,
+      depthWrite: false,
       linewidth: 2
     });
     this.outerLines = new THREE.LineSegments(outerEdges, outerLineMat);
@@ -302,7 +303,8 @@ export class Board {
     const cellLineMat = new THREE.LineBasicMaterial({
       color: 0x4f709c,
       transparent: true,
-      opacity: 0.22
+      opacity: 0.22,
+      depthWrite: false
     });
 
     const sharedPlaneGeo = new THREE.PlaneGeometry(cubeSpan - 0.2, cubeSpan - 0.2);
@@ -355,6 +357,7 @@ export class Board {
         color: l === 1 ? 0x00f0ff : 0x7928ca,
         transparent: true,
         opacity: 0.04,
+        depthWrite: false,
         side: THREE.DoubleSide
       });
       const plane = new THREE.Mesh(sharedPlaneGeo, planeMat);
